@@ -85,15 +85,10 @@ class _StatisticsViewState extends State<StatisticsView> {
     });
   }
 
-  Future<void> _setPrMetric(String templateId, int repCount) async {
-    await widget.repository.setExercisePrRepCount(templateId, repCount);
-    _refreshRecords();
-  }
-
-  Future<void> _logPr(String templateId, int initialRepCount) async {
+  Future<void> _logManualPr(String templateId) async {
     final input = await showDialog<({int repCount, double weight})>(
       context: context,
-      builder: (context) => _ManualPrDialog(initialRepCount: initialRepCount),
+      builder: (context) => const _ManualPrDialog(initialRepCount: 1),
     );
     if (input == null) return;
 
@@ -116,53 +111,88 @@ class _StatisticsViewState extends State<StatisticsView> {
     PersonalRecord record,
     TextTheme textTheme,
   ) {
+    final tokens = context.appTokens;
     final manual = record.manualPr;
+
+    Widget metric(String label, String value, String detail, Key key) {
+      return Container(
+        key: key,
+        padding: EdgeInsets.all(tokens.spacing.sm),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(tokens.radius.small),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: textTheme.labelMedium),
+            SizedBox(height: tokens.spacing.xs),
+            Text(
+              value,
+              style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            SizedBox(height: tokens.spacing.xs),
+            Text(detail, style: textTheme.bodySmall),
+          ],
+        ),
+      );
+    }
 
     return AppCard(
       key: ValueKey('personal-record-${record.templateId}'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(record.exerciseName, style: textTheme.titleMedium),
-              ),
-              ChoiceChip(
-                key: ValueKey('pr-metric-1-$index'),
-                label: const Text('1RM'),
-                selected: record.repCount == 1,
-                onSelected: (_) => _setPrMetric(record.templateId, 1),
-              ),
-              const SizedBox(width: 4),
-              ChoiceChip(
-                key: ValueKey('pr-metric-5-$index'),
-                label: const Text('5RM'),
-                selected: record.repCount == 5,
-                onSelected: (_) => _setPrMetric(record.templateId, 5),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
+          Text(record.exerciseName, style: textTheme.titleMedium),
+          SizedBox(height: tokens.spacing.xs),
           Text(
-            'Best set: ${_format(record.bestWeight)} kg × '
-            '${record.bestReps} @ RIR ${record.bestRir}',
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${_format(record.bestValue)} kg ${record.metricLabel} '
-            '(estimated) · ${_date(record.date)} · '
             '${record.setCount} sets logged',
             style: textTheme.bodySmall,
           ),
+          SizedBox(height: tokens.spacing.md),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: tokens.spacing.sm,
+            crossAxisSpacing: tokens.spacing.sm,
+            childAspectRatio: 1.55,
+            children: [
+              metric(
+                'Best weight',
+                '${_format(record.bestWeight.weight)} kg',
+                '${record.bestWeight.reps} reps · ${_date(record.bestWeight.date)}',
+                ValueKey('pr-best-weight-$index'),
+              ),
+              metric(
+                'Best e1RM',
+                '${_format(record.bestEstimatedOneRm.estimatedOneRm)} kg',
+                '${_format(record.bestEstimatedOneRm.weight)} × ${record.bestEstimatedOneRm.reps} · ${_date(record.bestEstimatedOneRm.date)}',
+                ValueKey('pr-best-e1rm-$index'),
+              ),
+              metric(
+                'Best volume',
+                '${_format(record.bestVolume.volume)} kg',
+                '${_format(record.bestVolume.weight)} × ${record.bestVolume.reps} · ${_date(record.bestVolume.date)}',
+                ValueKey('pr-best-volume-$index'),
+              ),
+              metric(
+                'Best reps',
+                '${record.bestReps.reps} reps',
+                '${_format(record.bestReps.weight)} kg · ${_date(record.bestReps.date)}',
+                ValueKey('pr-best-reps-$index'),
+              ),
+            ],
+          ),
           if (manual != null) ...[
-            const SizedBox(height: 8),
+            SizedBox(height: tokens.spacing.md),
             Row(
               children: [
                 Expanded(
                   child: Text(
-                    'Manual ${manual.repCount}RM: '
-                    '${_format(manual.weight)} kg · ${_date(manual.date)}',
+                    'Manual ${manual.repCount}RM: ${_format(manual.weight)} kg · ${_date(manual.date)}',
+                    key: ValueKey('pr-manual-$index'),
+                    style: textTheme.bodySmall,
                   ),
                 ),
                 IconButton(
@@ -176,11 +206,11 @@ class _StatisticsViewState extends State<StatisticsView> {
           ],
           Align(
             alignment: Alignment.centerRight,
-            child: OutlinedButton.icon(
+            child: TextButton.icon(
               key: ValueKey('log-pr-button-$index'),
               icon: const Icon(Icons.add),
-              label: const Text('Log PR'),
-              onPressed: () => _logPr(record.templateId, record.repCount),
+              label: const Text('Log manual PR'),
+              onPressed: () => _logManualPr(record.templateId),
             ),
           ),
         ],

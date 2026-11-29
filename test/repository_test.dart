@@ -244,13 +244,15 @@ void main() {
     expect(records, hasLength(1));
     final record = records.single;
     expect(record.exerciseName, 'Bench Press');
-    expect(record.bestWeight, 90);
-    expect(record.bestReps, 8);
+    expect(record.bestWeight.weight, 100);
+    expect(record.bestEstimatedOneRm.weight, 90);
+    expect(record.bestEstimatedOneRm.reps, 8);
+    expect(record.bestVolume.volume, 90 * 8);
+    expect(record.bestReps.reps, 8);
     expect(record.setCount, 3);
-    expect(record.bestOneRm, closeTo(90 * (1 + 8 / 30), 0.0001));
   });
 
-  test('PR metric and manual entries are stored per exercise', () async {
+  test('manual PR entries are stored and surfaced on auto records', () async {
     await repository.saveWorkout(
       Workout(
         name: 'Push day',
@@ -265,43 +267,21 @@ void main() {
     );
     final template = (await stats.savedExercises()).single;
 
-    expect(await stats.exercisePrRepCount(template.id), 1);
-
-    await stats.setExercisePrRepCount(template.id, 5);
-    final fiveRm = await stats.addManualPr(
-      templateId: template.id,
-      repCount: 5,
-      weight: 90,
-    );
-    final oneRm = await stats.addManualPr(
+    final manual = await stats.addManualPr(
       templateId: template.id,
       repCount: 1,
-      weight: 110,
+      weight: 120,
     );
 
-    expect(await stats.exercisePrRepCount(template.id), 5);
+    final record = (await stats.personalRecords()).single;
+    expect(record.bestEstimatedOneRm.estimatedOneRm, closeTo(106.666, 0.01));
+    expect(record.manualPr?.id, manual.id);
+    expect(record.manualPr?.weight, 120);
 
-    final fiveRecord = (await stats.personalRecords()).single;
-    expect(fiveRecord.repCount, 5);
-    expect(fiveRecord.metricLabel, '5RM');
-    expect(
-      fiveRecord.bestValue,
-      closeTo(100 * (1 + 2 / 30) / (1 + 5 / 30), 0.0001),
-    );
-    expect(fiveRecord.manualPr?.id, fiveRm.id);
-    expect(fiveRecord.manualPr?.weight, 90);
+    await stats.deleteManualPr(manual.id);
 
-    await stats.setExercisePrRepCount(template.id, 1);
-
-    final oneRecord = (await stats.personalRecords()).single;
-    expect(oneRecord.metricLabel, '1RM');
-    expect(oneRecord.manualPr?.id, oneRm.id);
-
-    await stats.deleteManualPr(fiveRm.id);
-
-    final remaining = await stats.manualPrs(template.id);
-    expect(remaining.map((pr) => pr.id), contains(oneRm.id));
-    expect(remaining.map((pr) => pr.id), isNot(contains(fiveRm.id)));
+    expect(await stats.manualPrs(template.id), isEmpty);
+    expect((await stats.personalRecords()).single.manualPr, isNull);
   });
 
   test(

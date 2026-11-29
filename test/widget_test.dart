@@ -370,18 +370,16 @@ void main() {
       '250',
     );
 
-    await tester.drag(find.byType(ListView), const Offset(0, -400));
+    await tester.drag(find.byType(ListView), const Offset(0, -450));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Best set: 50 kg × 5'), findsOneWidget);
-
-    final prMetric = find.byKey(const Key('pr-metric-5-0'));
-    await tester.ensureVisible(prMetric);
-    await tester.pumpAndSettle();
-    await tester.tap(prMetric);
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('kg 5RM (estimated)'), findsOneWidget);
+    expect(find.byKey(const Key('personal-record-1')), findsNothing);
+    expect(find.text('Pull-Up'), findsWidgets);
+    expect(find.byKey(const Key('pr-best-weight-0')), findsOneWidget);
+    expect(find.byKey(const Key('pr-best-e1rm-0')), findsOneWidget);
+    expect(find.byKey(const Key('pr-best-volume-0')), findsOneWidget);
+    expect(find.byKey(const Key('pr-best-reps-0')), findsOneWidget);
+    expect(find.textContaining('58.3 kg'), findsWidgets);
 
     final logPr = find.byKey(const Key('log-pr-button-0'));
     await tester.ensureVisible(logPr);
@@ -403,6 +401,7 @@ void main() {
     await tester.tap(find.byKey(const Key('manual-pr-save')));
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const Key('pr-manual-0')), findsOneWidget);
     expect(find.textContaining('Manual 5RM: 120 kg'), findsOneWidget);
 
     final deletePr = find.byKey(const Key('delete-pr-button-0'));
@@ -413,7 +412,7 @@ void main() {
 
     expect(find.textContaining('Manual 5RM: 120 kg'), findsNothing);
 
-    await tester.drag(find.byType(ListView), const Offset(0, -400));
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
     await tester.pumpAndSettle();
 
     expect(find.text('50 kg × 5 @ RIR 0'), findsOneWidget);

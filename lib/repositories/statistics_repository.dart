@@ -98,32 +98,22 @@ class PersonalRecord {
   const PersonalRecord({
     required this.templateId,
     required this.exerciseName,
-    required this.bestWeight,
-    required this.bestReps,
-    required this.bestRir,
-    required this.bestOneRm,
-    required this.bestFiveRm,
-    required this.repCount,
-    required this.bestValue,
-    required this.date,
     required this.setCount,
+    required this.bestWeight,
+    required this.bestEstimatedOneRm,
+    required this.bestVolume,
+    required this.bestReps,
     this.manualPr,
   });
 
   final String templateId;
   final String exerciseName;
-  final double bestWeight;
-  final int bestReps;
-  final int bestRir;
-  final double bestOneRm;
-  final double bestFiveRm;
-  final int repCount;
-  final double bestValue;
-  final DateTime date;
   final int setCount;
+  final SetProgress bestWeight;
+  final SetProgress bestEstimatedOneRm;
+  final SetProgress bestVolume;
+  final SetProgress bestReps;
   final ManualPr? manualPr;
-
-  String get metricLabel => repCount == 1 ? '1RM' : '5RM';
 }
 
 abstract class StatisticsRepository {
@@ -429,43 +419,46 @@ class DriftStatisticsRepository implements StatisticsRepository {
           .toList();
       if (logged.isEmpty) continue;
 
-      final repCount = await exercisePrRepCount(exercise.id);
-      final prs = await manualPrs(exercise.id);
-      ManualPr? manual;
-      for (final pr in prs) {
-        if (pr.repCount == repCount &&
-            (manual == null || pr.weight > manual.weight)) {
-          manual = pr;
-        }
-      }
-
-      final best = logged.reduce(
-        (a, b) => a.estimatedOneRm >= b.estimatedOneRm ? a : b,
+      final bestWeight = logged.reduce((a, b) {
+        final byWeight = b.weight.compareTo(a.weight);
+        if (byWeight != 0) return byWeight > 0 ? b : a;
+        final byReps = b.reps.compareTo(a.reps);
+        if (byReps != 0) return byReps > 0 ? b : a;
+        return b.volume > a.volume ? b : a;
+      });
+      final bestEstimatedOneRm = logged.reduce(
+        (a, b) => b.estimatedOneRm > a.estimatedOneRm ? b : a,
       );
-      final oneRm = best.estimatedOneRm;
-      final fiveRm = oneRm / (1 + 5 / 30.0);
+      final bestVolume = logged.reduce((a, b) => b.volume > a.volume ? b : a);
+      final bestReps = logged.reduce((a, b) {
+        final byReps = b.reps.compareTo(a.reps);
+        if (byReps != 0) return byReps > 0 ? b : a;
+        return b.weight > a.weight ? b : a;
+      });
+
+      final prs = await manualPrs(exercise.id);
+      final manualPr = prs.isEmpty ? null : prs.first;
+
       records.add(
         PersonalRecord(
           templateId: exercise.id,
           exerciseName: exercise.name,
-          bestWeight: best.weight,
-          bestReps: best.reps,
-          bestRir: best.rir,
-          bestOneRm: oneRm,
-          bestFiveRm: fiveRm,
-          repCount: repCount,
-          bestValue: repCount == 1 ? oneRm : fiveRm,
-          date: best.date,
           setCount: logged.length,
-          manualPr: manual,
+          bestWeight: bestWeight,
+          bestEstimatedOneRm: bestEstimatedOneRm,
+          bestVolume: bestVolume,
+          bestReps: bestReps,
+          manualPr: manualPr,
         ),
       );
     }
 
     records.sort((a, b) {
-      final byRecord = b.bestValue.compareTo(a.bestValue);
-      return byRecord != 0
-          ? byRecord
+      final byE1rm = b.bestEstimatedOneRm.estimatedOneRm.compareTo(
+        a.bestEstimatedOneRm.estimatedOneRm,
+      );
+      return byE1rm != 0
+          ? byE1rm
           : a.exerciseName.compareTo(b.exerciseName);
     });
     return records;
