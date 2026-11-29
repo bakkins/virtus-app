@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:virtus_app/models/exercise.dart';
 import 'package:virtus_app/models/workout_set.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
 import 'package:virtus_app/state/workout_controller.dart';
+import 'package:virtus_app/theme/theme_extensions.dart';
+import 'package:virtus_app/widgets/common/app_card.dart';
+import 'package:virtus_app/widgets/common/number_field.dart';
 
 class ExerciseWidget extends StatelessWidget {
   final Exercise exercise;
@@ -56,16 +58,10 @@ class ExerciseWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final tokens = context.appTokens;
     final sets = exercise.sets;
 
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        color: colorScheme.surfaceContainerHighest,
-      ),
+    return AppSurface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -99,7 +95,7 @@ class ExerciseWidget extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: tokens.spacing.md),
           FutureBuilder<LastSession?>(
             future: controller.lastSessionFor(exercise.name),
             builder: (context, snapshot) {
@@ -124,14 +120,17 @@ class ExerciseWidget extends StatelessWidget {
                         ),
                         TextButton.icon(
                           key: ValueKey('use-last-time-$index'),
-                          icon: const Icon(Icons.replay, size: 16),
+                          icon: Icon(
+                            Icons.replay,
+                            size: tokens.iconSize.small,
+                          ),
                           label: const Text('Use last time'),
                           onPressed: () =>
                               controller.applyLastSession(index, session),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    SizedBox(height: tokens.spacing.sm),
                   ],
                   for (int i = 0; i < sets.length; i++)
                     _setRow(
@@ -144,7 +143,7 @@ class ExerciseWidget extends StatelessWidget {
                               : null,
                       context: context,
                     ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: tokens.spacing.sm),
                   Align(
                     alignment: Alignment.centerRight,
                     child: OutlinedButton.icon(
@@ -168,32 +167,6 @@ class ExerciseWidget extends StatelessWidget {
     );
   }
 
-  TextFormField _numberField({
-    required Key fieldKey,
-    required String initial,
-    required String label,
-    required bool decimal,
-    required ValueChanged<String> onChanged,
-  }) {
-    return TextFormField(
-      key: fieldKey,
-      initialValue: initial,
-      keyboardType: TextInputType.numberWithOptions(decimal: decimal),
-      inputFormatters: [
-        FilteringTextInputFormatter.allow(
-          RegExp(decimal ? r'[0-9.]' : r'[0-9]'),
-        ),
-      ],
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: initial.isEmpty ? '-' : null,
-        isDense: true,
-        border: const OutlineInputBorder(),
-      ),
-      onChanged: onChanged,
-    );
-  }
-
   Widget _setRow({
     required ColorScheme colorScheme,
     required int setIndex,
@@ -201,9 +174,11 @@ class ExerciseWidget extends StatelessWidget {
     required SetHint? hint,
     required BuildContext context,
   }) {
+    final tokens = context.appTokens;
+
     return Padding(
       key: ObjectKey(set),
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.only(bottom: tokens.spacing.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -216,9 +191,9 @@ class ExerciseWidget extends StatelessWidget {
                   color: colorScheme.onSurfaceVariant,
                 ),
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: tokens.spacing.sm),
               Expanded(
-                child: _numberField(
+                child: NumberField(
                   fieldKey: Key('weight-$index-$setIndex'),
                   initial: set.weight == 0 ? '' : _weightText(set.weight),
                   label: 'kg',
@@ -228,9 +203,9 @@ class ExerciseWidget extends StatelessWidget {
                   },
                 ),
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: tokens.spacing.sm),
               Expanded(
-                child: _numberField(
+                child: NumberField(
                   fieldKey: Key('reps-$index-$setIndex'),
                   initial: set.reps == 0 ? '' : set.reps.toString(),
                   label: 'reps',
@@ -240,9 +215,9 @@ class ExerciseWidget extends StatelessWidget {
                   },
                 ),
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: tokens.spacing.sm),
               Expanded(
-                child: _numberField(
+                child: NumberField(
                   fieldKey: Key('rir-$index-$setIndex'),
                   initial: set.rir == 0 ? '' : set.rir.toString(),
                   label: 'rir',
@@ -252,9 +227,9 @@ class ExerciseWidget extends StatelessWidget {
                   },
                 ),
               ),
-              const SizedBox(width: 4),
+              SizedBox(width: tokens.spacing.xs),
               IconButton(
-                icon: const Icon(Icons.delete_outline, size: 20),
+                icon: Icon(Icons.delete_outline, size: tokens.iconSize.large),
                 color: colorScheme.error,
                 visualDensity: VisualDensity.compact,
                 constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
@@ -272,7 +247,7 @@ class ExerciseWidget extends StatelessWidget {
           ),
           if (hint != null)
             Padding(
-              padding: const EdgeInsets.only(top: 4, left: 24),
+              padding: EdgeInsets.only(top: tokens.spacing.xs, left: 24),
               child: Text(
                 _hintText(hint),
                 key: ValueKey('last-hint-$index-$setIndex'),

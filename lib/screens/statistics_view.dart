@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
+import 'package:virtus_app/theme/theme_extensions.dart';
+import 'package:virtus_app/widgets/common/app_card.dart';
+import 'package:virtus_app/widgets/common/section_title.dart';
 import 'package:virtus_app/widgets/goals_dashboard.dart';
 import 'package:virtus_app/widgets/progress_chart.dart';
 
@@ -115,13 +118,11 @@ class _StatisticsViewState extends State<StatisticsView> {
   ) {
     final manual = record.manualPr;
 
-    return Card(
+    return AppCard(
       key: ValueKey('personal-record-${record.templateId}'),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
             Row(
               children: [
                 Expanded(
@@ -187,7 +188,6 @@ class _StatisticsViewState extends State<StatisticsView> {
             ),
           ],
         ),
-      ),
     );
   }
 
@@ -199,6 +199,7 @@ class _StatisticsViewState extends State<StatisticsView> {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final tokens = context.appTokens;
 
     return FutureBuilder<List<SavedExercise>>(
       future: _saved,
@@ -210,7 +211,7 @@ class _StatisticsViewState extends State<StatisticsView> {
         final saved = savedSnapshot.data ?? const <SavedExercise>[];
 
         return ListView(
-          padding: const EdgeInsets.all(16),
+          padding: tokens.screenPadding,
           children: [
             GoalsDashboard(
               repository: widget.repository,
@@ -219,15 +220,10 @@ class _StatisticsViewState extends State<StatisticsView> {
             ),
             const SizedBox(height: 24),
             if (saved.isEmpty) ...[
-              const Card(
-                child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('No exercises saved yet'),
-                ),
-              ),
+              const AppCard(child: Text('No exercises saved yet')),
               const SizedBox(height: 24),
             ],
-            Text('Progress', style: textTheme.titleLarge),
+            const SectionTitle('Progress'),
             const SizedBox(height: 8),
             FutureBuilder<List<WeeklyActivity>>(
               future: _activity,
@@ -253,18 +249,15 @@ class _StatisticsViewState extends State<StatisticsView> {
               },
             ),
             const SizedBox(height: 24),
-            Text('Personal records', style: textTheme.titleLarge),
+            const SectionTitle('Personal records'),
             const SizedBox(height: 8),
             FutureBuilder<List<PersonalRecord>>(
               future: _records,
               builder: (context, snapshot) {
                 final records = snapshot.data ?? const <PersonalRecord>[];
                 if (records.isEmpty) {
-                  return const Card(
-                    child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text('No personal records yet'),
-                    ),
+                  return const AppCard(
+                    child: Text('No personal records yet'),
                   );
                 }
 
@@ -278,7 +271,7 @@ class _StatisticsViewState extends State<StatisticsView> {
             ),
             if (saved.isNotEmpty) ...[
               const SizedBox(height: 24),
-              Text('Exercise history', style: textTheme.titleLarge),
+              const SectionTitle('Exercise history'),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 initialValue: _selectedId,
@@ -309,11 +302,8 @@ class _StatisticsViewState extends State<StatisticsView> {
 
                   final history = historySnapshot.data ?? const <SetProgress>[];
                   if (history.isEmpty) {
-                    return const Card(
-                      child: Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Text('No sets logged for this exercise yet'),
-                      ),
+                    return const AppCard(
+                      child: Text('No sets logged for this exercise yet'),
                     );
                   }
 

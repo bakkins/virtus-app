@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:virtus_app/models/weekly_goals.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
+import 'package:virtus_app/theme/theme_extensions.dart';
+import 'package:virtus_app/widgets/common/app_card.dart';
+import 'package:virtus_app/widgets/common/progress_row.dart';
 
 class GoalsDashboard extends StatefulWidget {
   const GoalsDashboard({
@@ -67,88 +70,43 @@ class _GoalsDashboardState extends State<GoalsDashboard> {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final tokens = context.appTokens;
     final volumeGoal = _goals.volume;
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.flag, size: 18),
-                const SizedBox(width: 8),
-                Text('Weekly goals', style: textTheme.titleMedium),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _ProgressRow(
-              icon: Icons.fitness_center,
-              label: 'Completed workouts',
-              display: '$_workouts / ${_goals.workouts}',
-              progress: _loading
-                  ? 0
-                  : _progress(_workouts.toDouble(), _goals.workouts.toDouble()),
-            ),
-            if (volumeGoal != null) ...[
-              const SizedBox(height: 12),
-              _ProgressRow(
-                icon: Icons.monitor_weight,
-                label: 'Volume',
-                display:
-                    '${_volume.toStringAsFixed(0)} / '
-                    '${volumeGoal.toStringAsFixed(0)} kg',
-                progress: _loading ? 0 : _progress(_volume, volumeGoal),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ProgressRow extends StatelessWidget {
-  const _ProgressRow({
-    required this.icon,
-    required this.label,
-    required this.display,
-    required this.progress,
-  });
-
-  final IconData icon;
-  final String label;
-  final String display;
-  final double progress;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 18),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return AppCard(
+      margin: EdgeInsets.symmetric(horizontal: tokens.spacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(label),
-                  Text(display, style: const TextStyle(fontSize: 12)),
-                ],
-              ),
-              const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(value: progress, minHeight: 8),
-              ),
+              Icon(Icons.flag, size: tokens.iconSize.medium),
+              SizedBox(width: tokens.spacing.sm),
+              Text('Weekly goals', style: textTheme.titleMedium),
             ],
           ),
-        ),
-      ],
+          SizedBox(height: tokens.spacing.md),
+          ProgressRow(
+            icon: Icons.fitness_center,
+            label: 'Completed workouts',
+            display: '$_workouts / ${_goals.workouts}',
+            progress: _loading
+                ? 0
+                : _progress(_workouts.toDouble(), _goals.workouts.toDouble()),
+          ),
+          if (volumeGoal != null) ...[
+            SizedBox(height: tokens.spacing.md),
+            ProgressRow(
+              icon: Icons.monitor_weight,
+              label: 'Volume',
+              display:
+                  '${_volume.toStringAsFixed(0)} / '
+                  '${volumeGoal.toStringAsFixed(0)} kg',
+              progress: _loading ? 0 : _progress(_volume, volumeGoal),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
