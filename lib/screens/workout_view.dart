@@ -71,6 +71,7 @@ class _WorkoutViewState extends State<WorkoutView> {
       ),
     );
     if (name == null || name.isEmpty) return;
+    widget.controller.invalidateHints();
     widget.controller.addExercise(name);
   }
 }

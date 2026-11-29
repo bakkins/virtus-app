@@ -43,6 +43,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late final WorkoutController _controller = WorkoutController(
     workout: widget.initialWorkout,
     repository: widget.repository,
+    statisticsRepository: widget.statisticsRepository,
   );
 
   void _selectSection(HomeSection section) {
@@ -51,6 +52,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _templatesChanged() {
     if (!mounted) return;
+    _controller.invalidateHints();
     setState(() => _exerciseRevision++);
   }
 
@@ -67,6 +69,18 @@ class _HomeScreenState extends State<HomeScreen> {
       SnackBar(
         content: Text(
           saved ? 'Workout saved to history' : 'Could not save workout',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _repeatLastWorkout() async {
+    final repeated = await _controller.repeatLastWorkout();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          repeated ? 'Repeated last workout' : 'No completed workouts yet',
         ),
       ),
     );
@@ -192,6 +206,15 @@ class _HomeScreenState extends State<HomeScreen> {
                             icon: const Icon(Icons.play_arrow),
                             label: const Text('Start routine'),
                             onPressed: _startRoutine,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            key: const Key('repeat-last-workout-button'),
+                            icon: const Icon(Icons.replay),
+                            label: const Text('Repeat last'),
+                            onPressed: _repeatLastWorkout,
                           ),
                         ),
                         const SizedBox(width: 8),

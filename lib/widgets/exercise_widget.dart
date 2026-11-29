@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:virtus_app/models/exercise.dart';
 import 'package:virtus_app/models/workout_set.dart';
+import 'package:virtus_app/repositories/statistics_repository.dart';
 import 'package:virtus_app/state/workout_controller.dart';
 
 class ExerciseWidget extends StatelessWidget {
@@ -18,6 +19,11 @@ class ExerciseWidget extends StatelessWidget {
 
   String _weightText(double value) =>
       value % 1 == 0 ? value.toInt().toString() : value.toString();
+
+  String _dateText(DateTime date) => '${date.day}/${date.month}/${date.year}';
+
+  String _hintText(SetHint hint) =>
+      'Last: ${_weightText(hint.weight)} kg × ${hint.reps} @ RIR ${hint.rir}';
 
   void _onChanged(int setIndex, {double? weight, int? reps, int? rir}) {
     controller.updateSet(index, setIndex, weight: weight, reps: reps, rir: rir);
@@ -94,21 +100,68 @@ class ExerciseWidget extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          for (int i = 0; i < sets.length; i++)
-            _setRow(
-              colorScheme: colorScheme,
-              setIndex: i,
-              set: sets[i],
-              context: context,
-            ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerRight,
-            child: OutlinedButton.icon(
-              onPressed: () => controller.addSet(index),
-              icon: const Icon(Icons.add),
-              label: const Text('Add set'),
-            ),
+          FutureBuilder<LastSession?>(
+            future: controller.lastSessionFor(exercise.name),
+            builder: (context, snapshot) {
+              final session = snapshot.data;
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (session != null) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Last time: ${_dateText(session.date)} · '
+                            '${session.workoutName}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        TextButton.icon(
+                          key: ValueKey('use-last-time-$index'),
+                          icon: const Icon(Icons.replay, size: 16),
+                          label: const Text('Use last time'),
+                          onPressed: () =>
+                              controller.applyLastSession(index, session),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  for (int i = 0; i < sets.length; i++)
+                    _setRow(
+                      colorScheme: colorScheme,
+                      setIndex: i,
+                      set: sets[i],
+                      hint:
+                          session != null && i < session.sets.length
+                              ? session.sets[i]
+                              : null,
+                      context: context,
+                    ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        final hint =
+                            session != null && session.sets.length > sets.length
+                                ? session.sets[sets.length]
+                                : null;
+                        controller.addSet(index, hint: hint);
+                      },
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add set'),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -145,72 +198,90 @@ class ExerciseWidget extends StatelessWidget {
     required ColorScheme colorScheme,
     required int setIndex,
     required WorkoutSet set,
+    required SetHint? hint,
     required BuildContext context,
   }) {
     return Padding(
       key: ObjectKey(set),
       padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '${setIndex + 1}',
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: colorScheme.onSurfaceVariant,
+          Row(
+            children: [
+              Text(
+                '${setIndex + 1}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _numberField(
+                  fieldKey: Key('weight-$index-$setIndex'),
+                  initial: set.weight == 0 ? '' : _weightText(set.weight),
+                  label: 'kg',
+                  decimal: true,
+                  onChanged: (value) {
+                    _onChanged(setIndex, weight: double.tryParse(value) ?? 0);
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _numberField(
+                  fieldKey: Key('reps-$index-$setIndex'),
+                  initial: set.reps == 0 ? '' : set.reps.toString(),
+                  label: 'reps',
+                  decimal: false,
+                  onChanged: (value) {
+                    _onChanged(setIndex, reps: int.tryParse(value) ?? 0);
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _numberField(
+                  fieldKey: Key('rir-$index-$setIndex'),
+                  initial: set.rir == 0 ? '' : set.rir.toString(),
+                  label: 'rir',
+                  decimal: false,
+                  onChanged: (value) {
+                    _onChanged(setIndex, rir: int.tryParse(value) ?? 0);
+                  },
+                ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                icon: const Icon(Icons.delete_outline, size: 20),
+                color: colorScheme.error,
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                onPressed: () async {
+                  if (exercise.sets.length == 1) {
+                    if (await _confirmDelete(context)) {
+                      controller.removeExercise(index);
+                    }
+                  } else {
+                    controller.removeSet(index, setIndex);
+                  }
+                },
+              ),
+            ],
+          ),
+          if (hint != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, left: 24),
+              child: Text(
+                _hintText(hint),
+                key: ValueKey('last-hint-$index-$setIndex'),
+                style: TextStyle(
+                  fontSize: 11,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _numberField(
-              fieldKey: Key('weight-$index-$setIndex'),
-              initial: set.weight == 0 ? '' : _weightText(set.weight),
-              label: 'kg',
-              decimal: true,
-              onChanged: (value) {
-                _onChanged(setIndex, weight: double.tryParse(value) ?? 0);
-              },
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _numberField(
-              fieldKey: Key('reps-$index-$setIndex'),
-              initial: set.reps == 0 ? '' : set.reps.toString(),
-              label: 'reps',
-              decimal: false,
-              onChanged: (value) {
-                _onChanged(setIndex, reps: int.tryParse(value) ?? 0);
-              },
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _numberField(
-              fieldKey: Key('rir-$index-$setIndex'),
-              initial: set.rir == 0 ? '' : set.rir.toString(),
-              label: 'rir',
-              decimal: false,
-              onChanged: (value) {
-                _onChanged(setIndex, rir: int.tryParse(value) ?? 0);
-              },
-            ),
-          ),
-          const SizedBox(width: 4),
-          IconButton(
-            icon: const Icon(Icons.delete_outline, size: 20),
-            color: colorScheme.error,
-            visualDensity: VisualDensity.compact,
-            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-            onPressed: () async {
-              if (exercise.sets.length == 1) {
-                if (await _confirmDelete(context)) {
-                  controller.removeExercise(index);
-                }
-              } else {
-                controller.removeSet(index, setIndex);
-              }
-            },
-          ),
         ],
       ),
     );

@@ -1,8 +1,11 @@
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:virtus_app/data/database.dart';
+import 'package:virtus_app/data/database.dart' as db;
 import 'package:virtus_app/main.dart';
+import 'package:virtus_app/models/exercise.dart';
+import 'package:virtus_app/models/workout.dart';
+import 'package:virtus_app/models/workout_set.dart';
 import 'package:virtus_app/repositories/drift_workout_repository.dart';
 import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
@@ -10,8 +13,8 @@ import 'package:virtus_app/repositories/statistics_repository.dart';
 import 'package:virtus_app/widgets/today_plan_card.dart';
 
 void main() {
-  Future<AppDatabase> pumpApp(WidgetTester tester) async {
-    final database = AppDatabase(NativeDatabase.memory());
+  Future<db.AppDatabase> pumpApp(WidgetTester tester) async {
+    final database = db.AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
 
     await tester.pumpWidget(
@@ -418,5 +421,123 @@ void main() {
 
     expect(find.text('50 kg × 5 @ RIR 0'), findsOneWidget);
     expect(find.textContaining("Today's workout"), findsOneWidget);
+  });
+
+  testWidgets('last-time hints prefill an exercise', (tester) async {
+    final database = db.AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    await DriftWorkoutRepository(database).saveWorkout(
+      Workout(
+        name: 'Push day',
+        date: DateTime(2026, 11, 20),
+        exercises: [
+          Exercise(
+            name: 'Barbell Bench Press',
+            sets: [WorkoutSet(weight: 60, reps: 8, rir: 2)],
+          ),
+        ],
+      ),
+    );
+
+    await tester.pumpWidget(
+      MainApp(
+        repository: DriftWorkoutRepository(database),
+        statisticsRepository: DriftStatisticsRepository(database),
+        settingsRepository: DriftSettingsRepository(database),
+        routineRepository: DriftRoutineRepository(database),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('add-exercise-button')));
+    await tester.pumpAndSettle();
+
+    final bench = find.byKey(const Key('library-exercise-Barbell Bench Press'));
+    await tester.ensureVisible(bench);
+    await tester.pumpAndSettle();
+    await tester.tap(bench);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('last-hint-0-0')), findsOneWidget);
+    expect(find.textContaining('Last: 60 kg × 8 @ RIR 2'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('use-last-time-0')));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<TextFormField>(find.byKey(const Key('weight-0-0')))
+          .initialValue,
+      '60',
+    );
+    expect(
+      tester.widget<TextFormField>(find.byKey(const Key('reps-0-0')))
+          .initialValue,
+      '8',
+    );
+    expect(
+      tester.widget<TextFormField>(find.byKey(const Key('rir-0-0')))
+          .initialValue,
+      '2',
+    );
+  });
+
+  testWidgets('repeat last button restores the last workout', (tester) async {
+    final database = db.AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    await DriftWorkoutRepository(database).saveWorkout(
+      Workout(
+        name: 'Pull day',
+        date: DateTime(2026, 11, 20),
+        exercises: [
+          Exercise(
+            name: 'Pull-Up',
+            sets: [
+              WorkoutSet(weight: 50, reps: 5, rir: 1),
+              WorkoutSet(weight: 45, reps: 7, rir: 2),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    await tester.pumpWidget(
+      MainApp(
+        repository: DriftWorkoutRepository(database),
+        statisticsRepository: DriftStatisticsRepository(database),
+        settingsRepository: DriftSettingsRepository(database),
+        routineRepository: DriftRoutineRepository(database),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tap + to add your first exercise'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('repeat-last-workout-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Repeated last workout'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(TodayPlanCard),
+        matching: find.text('Pull-Up'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('2 sets'), findsOneWidget);
+    expect(
+      tester.widget<TextFormField>(find.byKey(const Key('weight-0-1')))
+          .initialValue,
+      '45',
+    );
+  });
+
+  testWidgets('repeat last reports when there is no history', (tester) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.byKey(const Key('repeat-last-workout-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No completed workouts yet'), findsOneWidget);
+    expect(find.text('Tap + to add your first exercise'), findsOneWidget);
   });
 }

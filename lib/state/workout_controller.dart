@@ -24,9 +24,8 @@ class WorkoutController extends ChangeNotifier {
   WorkoutController({
     Workout? workout,
     required this._repository,
-    StatisticsRepository? statisticsRepository,
-  }) : _statisticsRepository = statisticsRepository,
-       _workout =
+    this._statisticsRepository,
+  }) : _workout =
            workout ??
            Workout(
              name: 'Today\'s workout',
