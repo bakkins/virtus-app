@@ -18,6 +18,16 @@ migrate_working_dir/
 *.iws
 .idea/
 
+# Local secrets / environment config
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# Local dart-define config
+dart_defines*.json
+!dart_defines.example.json
+
 # The .vscode folder contains launch configuration and tasks you configure in
 # VS Code which you may wish to be included in version control, so this line
 # is commented out by default.
