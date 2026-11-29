@@ -1,4 +1,5 @@
 import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:virtus_app/data/database.dart' as db;
 import 'package:virtus_app/models/exercise.dart';
@@ -367,6 +368,32 @@ void main() {
 
     expect(goals.workouts, 3);
     expect(goals.volume, isNull);
+  });
+
+  test('theme mode defaults to system and persists selection', () async {
+    expect(await settings.loadThemeMode(), ThemeMode.system);
+
+    await settings.saveThemeMode(ThemeMode.dark);
+    expect(await settings.loadThemeMode(), ThemeMode.dark);
+
+    await settings.saveThemeMode(ThemeMode.light);
+    expect(await settings.loadThemeMode(), ThemeMode.light);
+
+    await settings.saveThemeMode(ThemeMode.system);
+    expect(await settings.loadThemeMode(), ThemeMode.system);
+  });
+
+  test('invalid stored theme mode falls back to system', () async {
+    await database
+        .into(database.appSettings)
+        .insert(
+          db.AppSettingsCompanion.insert(
+            key: 'theme_mode',
+            value: 'neon',
+          ),
+        );
+
+    expect(await settings.loadThemeMode(), ThemeMode.system);
   });
 
   test('routines persist exercises with planned set counts', () async {

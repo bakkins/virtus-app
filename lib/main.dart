@@ -7,6 +7,7 @@ import 'package:virtus_app/repositories/settings_repository.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
 import 'package:virtus_app/repositories/workout_repository.dart';
 import 'package:virtus_app/screens/home_screen.dart';
+import 'package:virtus_app/theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,7 +30,7 @@ void main() async {
   );
 }
 
-class MainApp extends StatelessWidget {
+class MainApp extends StatefulWidget {
   const MainApp({
     super.key,
     required this.repository,
@@ -46,14 +47,33 @@ class MainApp extends StatelessWidget {
   final Workout? initialWorkout;
 
   @override
+  State<MainApp> createState() => _MainAppState();
+}
+
+class _MainAppState extends State<MainApp> {
+  ThemeMode _themeMode = ThemeMode.system;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.settingsRepository.loadThemeMode().then((mode) {
+      if (!mounted) return;
+      setState(() => _themeMode = mode);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: _themeMode,
       home: HomeScreen(
-        repository: repository,
-        statisticsRepository: statisticsRepository,
-        settingsRepository: settingsRepository,
-        routineRepository: routineRepository,
-        initialWorkout: initialWorkout,
+        repository: widget.repository,
+        statisticsRepository: widget.statisticsRepository,
+        settingsRepository: widget.settingsRepository,
+        routineRepository: widget.routineRepository,
+        initialWorkout: widget.initialWorkout,
       ),
     );
   }
