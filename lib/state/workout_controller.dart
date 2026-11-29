@@ -5,11 +5,15 @@ import 'package:virtus_app/models/exercise.dart';
 import 'package:virtus_app/models/routine.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/models/workout_set.dart';
+import 'package:virtus_app/repositories/statistics_repository.dart';
 import 'package:virtus_app/repositories/workout_repository.dart';
 
 class WorkoutController extends ChangeNotifier {
   Workout _workout;
   final WorkoutRepository _repository;
+  final StatisticsRepository? _statisticsRepository;
+  final Map<String, Future<LastSession?>> _hintFutures = {};
+  final Map<String, String?> _templateIds = {};
   Timer? _saveTimer;
   Future<void>? _saveFuture;
   String? _sourceRoutineName;
@@ -17,14 +21,18 @@ class WorkoutController extends ChangeNotifier {
   bool get startedFromRoutine => _sourceRoutineName != null;
   String? get sourceRoutineName => _sourceRoutineName;
 
-  WorkoutController({Workout? workout, required this._repository})
-    : _workout =
-          workout ??
-          Workout(
-            name: 'Today\'s workout',
-            date: DateTime.now(),
-            exercises: [],
-          );
+  WorkoutController({
+    Workout? workout,
+    required this._repository,
+    StatisticsRepository? statisticsRepository,
+  }) : _statisticsRepository = statisticsRepository,
+       _workout =
+           workout ??
+           Workout(
+             name: 'Today\'s workout',
+             date: DateTime.now(),
+             exercises: [],
+           );
 
   void _notify() {
     _workout.updatedAt = DateTime.now();
@@ -82,16 +90,18 @@ class WorkoutController extends ChangeNotifier {
     _notify();
   }
 
-  void addSet(int exerciseIndex) {
+  void addSet(int exerciseIndex, {SetHint? hint}) {
     if (exerciseIndex < 0 || exerciseIndex >= _workout.exercises.length) return;
     final exercise = _workout.exercises[exerciseIndex];
     final previous = exercise.sets.isEmpty ? null : exercise.sets.last;
     exercise.sets.add(
-      WorkoutSet(
-        weight: previous?.weight ?? 0,
-        reps: 0,
-        rir: previous?.rir ?? 0,
-      ),
+      hint != null
+          ? WorkoutSet(weight: hint.weight, reps: hint.reps, rir: hint.rir)
+          : WorkoutSet(
+              weight: previous?.weight ?? 0,
+              reps: 0,
+              rir: previous?.rir ?? 0,
+            ),
     );
     _notify();
   }
@@ -116,6 +126,77 @@ class WorkoutController extends ChangeNotifier {
     _notify();
   }
 
+  Future<LastSession?> lastSessionFor(String exerciseName) {
+    final statistics = _statisticsRepository;
+    if (statistics == null) return Future.value(null);
+    final key = _normalized(exerciseName);
+    if (key.isEmpty) return Future.value(null);
+
+    return _hintFutures.putIfAbsent(key, () async {
+      final templateId = await _templateIdFor(key, statistics);
+      if (templateId == null) return null;
+      return statistics.lastSessionForExercise(templateId);
+    });
+  }
+
+  Future<String?> _templateIdFor(
+    String normalizedName,
+    StatisticsRepository statistics,
+  ) async {
+    if (_templateIds.containsKey(normalizedName)) {
+      return _templateIds[normalizedName];
+    }
+
+    final templates = await statistics.savedExercises();
+    for (final template in templates) {
+      _templateIds[_normalized(template.name)] = template.id;
+    }
+    if (!_templateIds.containsKey(normalizedName)) {
+      _templateIds[normalizedName] = null;
+    }
+    return _templateIds[normalizedName];
+  }
+
+  void invalidateHints() {
+    _hintFutures.clear();
+    _templateIds.clear();
+  }
+
+  void applyLastSession(int exerciseIndex, LastSession session) {
+    if (exerciseIndex < 0 || exerciseIndex >= _workout.exercises.length) return;
+    _workout.exercises[exerciseIndex].sets = [
+      for (final hint in session.sets)
+        WorkoutSet(weight: hint.weight, reps: hint.reps, rir: hint.rir),
+    ];
+    _notify();
+  }
+
+  Future<bool> repeatLastWorkout() async {
+    final history = await _repository.loadHistory();
+    if (history.isEmpty) return false;
+
+    final last = history.first;
+    _workout = Workout(
+      name: last.name,
+      date: DateTime.now(),
+      exercises: [
+        for (final exercise in last.exercises)
+          Exercise(
+            name: exercise.name,
+            sets: [
+              for (final set in exercise.sets)
+                WorkoutSet(weight: set.weight, reps: set.reps, rir: set.rir),
+            ],
+          ),
+      ],
+    );
+    _sourceRoutineName = null;
+    _notify();
+    return true;
+  }
+
+  String _normalized(String value) => value.trim().toLowerCase();
+
   Future<bool> finishWorkout() async {
     if (_workout.exercises.isEmpty) return false;
 
@@ -136,6 +217,7 @@ class WorkoutController extends ChangeNotifier {
     );
     _sourceRoutineName = null;
     _saveFuture = null;
+    invalidateHints();
 
     try {
       await _repository.saveCurrent(_workout);
