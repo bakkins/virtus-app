@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:virtus_app/models/routine.dart';
 import 'package:virtus_app/models/workout.dart';
+import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
@@ -23,6 +24,7 @@ class HomeScreen extends StatefulWidget {
     required this.statisticsRepository,
     required this.settingsRepository,
     required this.routineRepository,
+    required this.authRepository,
     required this.themeMode,
     required this.onThemeModeChanged,
     this.initialWorkout,
@@ -32,6 +34,7 @@ class HomeScreen extends StatefulWidget {
   final StatisticsRepository statisticsRepository;
   final SettingsRepository settingsRepository;
   final RoutineRepository routineRepository;
+  final AuthRepository authRepository;
   final ThemeMode themeMode;
   final Future<void> Function(ThemeMode) onThemeModeChanged;
   final Workout? initialWorkout;
@@ -296,6 +299,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               SettingsScreen(
                 repository: widget.settingsRepository,
+                authRepository: widget.authRepository,
                 onGoalsSaved: _goalsChanged,
                 themeMode: widget.themeMode,
                 onThemeModeChanged: widget.onThemeModeChanged,

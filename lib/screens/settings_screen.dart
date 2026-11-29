@@ -1,19 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:virtus_app/models/weekly_goals.dart';
+import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
+import 'package:virtus_app/widgets/account_section.dart';
 import 'package:virtus_app/widgets/common/section_title.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
     required this.repository,
+    required this.authRepository,
     required this.onGoalsSaved,
     required this.themeMode,
     required this.onThemeModeChanged,
   });
 
   final SettingsRepository repository;
+  final AuthRepository authRepository;
   final VoidCallback onGoalsSaved;
   final ThemeMode themeMode;
   final Future<void> Function(ThemeMode) onThemeModeChanged;
@@ -78,6 +82,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final tokens = context.appTokens;
 
     return ListView(
+      key: const Key('settings-list'),
       padding: tokens.screenPadding,
       children: [
         const SectionTitle('Weekly goals', style: SectionTitleStyle.compact),
@@ -133,14 +138,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           subtitle: Text('0.1.0'),
         ),
         SizedBox(height: tokens.spacing.lg),
+        const SectionTitle('Account', style: SectionTitleStyle.compact),
+        SizedBox(height: tokens.spacing.sm),
+        AccountSection(repository: widget.authRepository),
+        SizedBox(height: tokens.spacing.lg),
         const SectionTitle('Coming soon', style: SectionTitleStyle.compact),
         SizedBox(height: tokens.spacing.sm),
-        const ListTile(
-          leading: Icon(Icons.person_outline),
-          title: Text('Account'),
-          subtitle: Text('Not available offline'),
-          enabled: false,
-        ),
         const ListTile(
           leading: Icon(Icons.cloud_off),
           title: Text('Sync'),

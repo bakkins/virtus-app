@@ -1,16 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:virtus_app/config/app_config.dart';
 import 'package:virtus_app/data/database.dart' as db;
 import 'package:virtus_app/models/workout.dart';
+import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/repositories/drift_workout_repository.dart';
 import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
+import 'package:virtus_app/repositories/supabase_auth_repository.dart';
 import 'package:virtus_app/repositories/workout_repository.dart';
 import 'package:virtus_app/screens/home_screen.dart';
 import 'package:virtus_app/theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  final config = AppConfig.fromEnvironment();
+  AuthRepository authRepository = const UnconfiguredAuthRepository();
+  if (config.hasSupabaseConfig) {
+    await Supabase.initialize(
+      url: config.supabaseUrl,
+      publishableKey: config.supabaseAnonKey,
+    );
+    authRepository = SupabaseAuthRepository();
+  }
 
   final database = db.AppDatabase();
   final repository = DriftWorkoutRepository(database);
@@ -25,6 +39,7 @@ void main() async {
       statisticsRepository: statisticsRepository,
       settingsRepository: settingsRepository,
       routineRepository: routineRepository,
+      authRepository: authRepository,
       initialWorkout: workout,
     ),
   );
@@ -37,6 +52,7 @@ class MainApp extends StatefulWidget {
     required this.statisticsRepository,
     required this.settingsRepository,
     required this.routineRepository,
+    this.authRepository = const UnconfiguredAuthRepository(),
     this.initialWorkout,
   });
 
@@ -44,6 +60,7 @@ class MainApp extends StatefulWidget {
   final StatisticsRepository statisticsRepository;
   final SettingsRepository settingsRepository;
   final RoutineRepository routineRepository;
+  final AuthRepository authRepository;
   final Workout? initialWorkout;
 
   @override
@@ -79,6 +96,7 @@ class _MainAppState extends State<MainApp> {
         statisticsRepository: widget.statisticsRepository,
         settingsRepository: widget.settingsRepository,
         routineRepository: widget.routineRepository,
+        authRepository: widget.authRepository,
         initialWorkout: widget.initialWorkout,
         themeMode: _themeMode,
         onThemeModeChanged: _changeThemeMode,
