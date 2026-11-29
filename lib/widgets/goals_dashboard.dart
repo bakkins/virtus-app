@@ -25,7 +25,6 @@ class GoalsDashboard extends StatefulWidget {
 class _GoalsDashboardState extends State<GoalsDashboard> {
   WeeklyGoals _goals = WeeklyGoals.defaultGoals;
   int _workouts = 0;
-  double _volume = 0;
   bool _loading = true;
 
   @override
@@ -48,12 +47,10 @@ class _GoalsDashboardState extends State<GoalsDashboard> {
     try {
       final goals = await widget.settingsRepository.loadGoals();
       final workouts = await widget.repository.workoutsThisWeek();
-      final volume = await widget.repository.volumeThisWeek();
       if (!mounted) return;
       setState(() {
         _goals = goals;
         _workouts = workouts;
-        _volume = volume;
         _loading = false;
       });
     } catch (_) {
@@ -71,7 +68,6 @@ class _GoalsDashboardState extends State<GoalsDashboard> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final tokens = context.appTokens;
-    final volumeGoal = _goals.volume;
 
     return AppCard(
       margin: EdgeInsets.symmetric(horizontal: tokens.spacing.lg),
@@ -94,17 +90,6 @@ class _GoalsDashboardState extends State<GoalsDashboard> {
                 ? 0
                 : _progress(_workouts.toDouble(), _goals.workouts.toDouble()),
           ),
-          if (volumeGoal != null) ...[
-            SizedBox(height: tokens.spacing.md),
-            ProgressRow(
-              icon: Icons.monitor_weight,
-              label: 'Volume',
-              display:
-                  '${_volume.toStringAsFixed(0)} / '
-                  '${volumeGoal.toStringAsFixed(0)} kg',
-              progress: _loading ? 0 : _progress(_volume, volumeGoal),
-            ),
-          ],
         ],
       ),
     );

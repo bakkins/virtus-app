@@ -330,28 +330,22 @@ void main() {
     },
   );
 
-  test(
-    'weekly goals default to three workouts without a volume goal',
-    () async {
-      final goals = await settings.loadGoals();
+  test('weekly goals default to three workouts', () async {
+    final goals = await settings.loadGoals();
 
-      expect(goals.workouts, 3);
-      expect(goals.volume, isNull);
-    },
-  );
+    expect(goals.workouts, 3);
+  });
 
-  test('weekly goals persist and an empty volume clears the goal', () async {
-    await settings.saveGoals(const WeeklyGoals(workouts: 5, volume: 1200));
+  test('weekly goals persist selected workout target', () async {
+    await settings.saveGoals(const WeeklyGoals(workouts: 5));
 
     final saved = await settings.loadGoals();
     expect(saved.workouts, 5);
-    expect(saved.volume, 1200);
 
     await settings.saveGoals(const WeeklyGoals(workouts: 2));
 
-    final cleared = await settings.loadGoals();
-    expect(cleared.workouts, 2);
-    expect(cleared.volume, isNull);
+    final updated = await settings.loadGoals();
+    expect(updated.workouts, 2);
   });
 
   test('invalid stored goals fall back to defaults', () async {
@@ -367,7 +361,6 @@ void main() {
     final goals = await settings.loadGoals();
 
     expect(goals.workouts, 3);
-    expect(goals.volume, isNull);
   });
 
   test('theme mode defaults to system and persists selection', () async {

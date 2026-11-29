@@ -210,23 +210,10 @@ void main() {
     expect(find.text('0 / 5'), findsOneWidget);
     expect(find.text('Volume'), findsNothing);
 
-    await openSection(tester, 'settings');
-    await tester.enterText(find.byKey(const Key('volume-goal-field')), '1200');
-    await tester.ensureVisible(saveButton);
-    await tester.pumpAndSettle();
-    await tester.tap(saveButton);
-    await tester.pumpAndSettle();
-
-    await openSection(tester, 'home');
-
-    expect(find.text('Volume'), findsOneWidget);
-    expect(find.textContaining('1200 kg'), findsOneWidget);
-
     await openSection(tester, 'statistics');
 
     expect(find.text('Weekly goals'), findsOneWidget);
     expect(find.text('0 / 5'), findsOneWidget);
-    expect(find.textContaining('/ 1200 kg'), findsOneWidget);
   });
 
   testWidgets('routine can be built with planned sets and started', (

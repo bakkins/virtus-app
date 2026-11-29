@@ -15,24 +15,19 @@ class DriftSettingsRepository implements SettingsRepository {
   final AppDatabase _db;
 
   static const _workoutsKey = 'weekly_workouts_goal';
-  static const _volumeKey = 'weekly_volume_goal';
   static const _themeModeKey = 'theme_mode';
 
   @override
   Future<WeeklyGoals> loadGoals() async {
-    final rows = await (_db.select(
-      _db.appSettings,
-    )..where((t) => t.key.isIn([_workoutsKey, _volumeKey]))).get();
-    final values = {for (final row in rows) row.key: row.value};
-
-    final parsedWorkouts = int.tryParse(values[_workoutsKey] ?? '');
-    final parsedVolume = double.tryParse(values[_volumeKey] ?? '');
+    final row = await (_db.select(_db.appSettings)
+          ..where((t) => t.key.equals(_workoutsKey)))
+        .getSingleOrNull();
+    final parsedWorkouts = int.tryParse(row?.value ?? '');
 
     return WeeklyGoals(
       workouts: parsedWorkouts != null && parsedWorkouts > 0
           ? parsedWorkouts
           : WeeklyGoals.defaultGoals.workouts,
-      volume: parsedVolume != null && parsedVolume > 0 ? parsedVolume : null,
     );
   }
 
@@ -44,22 +39,6 @@ class DriftSettingsRepository implements SettingsRepository {
           AppSettingsCompanion.insert(
             key: _workoutsKey,
             value: goals.workouts.toString(),
-          ),
-        );
-
-    if (goals.volume == null) {
-      await (_db.delete(
-        _db.appSettings,
-      )..where((t) => t.key.equals(_volumeKey))).go();
-      return;
-    }
-
-    await _db
-        .into(_db.appSettings)
-        .insertOnConflictUpdate(
-          AppSettingsCompanion.insert(
-            key: _volumeKey,
-            value: goals.volume.toString(),
           ),
         );
   }

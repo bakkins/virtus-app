@@ -24,7 +24,6 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   final TextEditingController _workoutsController = TextEditingController();
-  final TextEditingController _volumeController = TextEditingController();
 
   @override
   void initState() {
@@ -33,7 +32,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (!mounted) return;
       setState(() {
         _workoutsController.text = goals.workouts.toString();
-        _volumeController.text = goals.volume?.toString() ?? '';
       });
     });
   }
@@ -41,27 +39,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void dispose() {
     _workoutsController.dispose();
-    _volumeController.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     final workouts = int.tryParse(_workoutsController.text.trim());
-    final volumeText = _volumeController.text.trim();
-    final volume = volumeText.isEmpty ? null : double.tryParse(volumeText);
 
-    if (workouts == null ||
-        workouts <= 0 ||
-        (volumeText.isNotEmpty && (volume == null || volume <= 0))) {
+    if (workouts == null || workouts <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter positive goal values')),
+        const SnackBar(content: Text('Enter a positive workouts goal')),
       );
       return;
     }
 
-    await widget.repository.saveGoals(
-      WeeklyGoals(workouts: workouts, volume: volume),
-    );
+    await widget.repository.saveGoals(WeeklyGoals(workouts: workouts));
     if (!mounted) return;
 
     widget.onGoalsSaved();
@@ -97,16 +88,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           keyboardType: TextInputType.number,
           decoration: const InputDecoration(
             labelText: 'Completed workouts per week',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        SizedBox(height: tokens.spacing.md),
-        TextField(
-          key: const Key('volume-goal-field'),
-          controller: _volumeController,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: 'Volume per week (kg, optional)',
             border: OutlineInputBorder(),
           ),
         ),
