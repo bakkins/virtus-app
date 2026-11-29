@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/repositories/workout_repository.dart';
 import 'package:virtus_app/screens/history_detail_screen.dart';
+import 'package:virtus_app/theme/theme_extensions.dart';
+import 'package:virtus_app/widgets/common/app_card.dart';
 
 class HistoryScreen extends StatefulWidget {
   final WorkoutRepository repository;
@@ -48,6 +50,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
+
     return Scaffold(
       appBar: AppBar(title: const Text('History')),
       body: FutureBuilder<List<Workout>>(
@@ -66,7 +70,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView.builder(
-              padding: const EdgeInsets.all(16),
+              padding: tokens.screenPadding,
               itemCount: workouts.length,
               itemBuilder: (context, i) {
                 final workout = workouts[i];
@@ -74,7 +78,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   key: ValueKey(workout.id),
                   direction: DismissDirection.endToStart,
                   confirmDismiss: (_) => _confirmDelete(context, workout),
-                    onDismissed: (_) async {
+                  onDismissed: (_) async {
                     final messenger = ScaffoldMessenger.of(context);
                     await widget.repository.deleteWorkout(workout.id);
                     if (!mounted) return;
@@ -118,12 +122,15 @@ class _HistoryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final date = MaterialLocalizations.of(context).formatMediumDate(workout.date);
+    final tokens = context.appTokens;
+    final date = MaterialLocalizations.of(
+      context,
+    ).formatMediumDate(workout.date);
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+    return AppCard(
+      margin: EdgeInsets.only(bottom: tokens.spacing.md),
+      padding: EdgeInsets.zero,
       color: colorScheme.surfaceContainerHighest,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ListTile(
         title: Text(workout.name),
         subtitle: Text(

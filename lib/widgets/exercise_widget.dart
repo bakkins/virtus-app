@@ -120,10 +120,7 @@ class ExerciseWidget extends StatelessWidget {
                         ),
                         TextButton.icon(
                           key: ValueKey('use-last-time-$index'),
-                          icon: Icon(
-                            Icons.replay,
-                            size: tokens.iconSize.small,
-                          ),
+                          icon: Icon(Icons.replay, size: tokens.iconSize.small),
                           label: const Text('Use last time'),
                           onPressed: () =>
                               controller.applyLastSession(index, session),
@@ -137,10 +134,9 @@ class ExerciseWidget extends StatelessWidget {
                       colorScheme: colorScheme,
                       setIndex: i,
                       set: sets[i],
-                      hint:
-                          session != null && i < session.sets.length
-                              ? session.sets[i]
-                              : null,
+                      hint: session != null && i < session.sets.length
+                          ? session.sets[i]
+                          : null,
                       context: context,
                     ),
                   SizedBox(height: tokens.spacing.sm),
@@ -150,8 +146,8 @@ class ExerciseWidget extends StatelessWidget {
                       onPressed: () {
                         final hint =
                             session != null && session.sets.length > sets.length
-                                ? session.sets[sets.length]
-                                : null;
+                            ? session.sets[sets.length]
+                            : null;
                         controller.addSet(index, hint: hint);
                       },
                       icon: const Icon(Icons.add),

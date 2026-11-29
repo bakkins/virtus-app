@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:virtus_app/models/routine.dart';
 import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
+import 'package:virtus_app/theme/theme_extensions.dart';
 import 'package:virtus_app/widgets/add_exercise_bottom_sheet.dart';
 
 class RoutinesScreen extends StatefulWidget {
@@ -255,8 +256,10 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
   }
 
   Widget _buildEditor() {
+    final tokens = context.appTokens;
+
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: tokens.screenPadding,
       children: [
         TextField(
           key: const Key('routine-name-field'),
@@ -266,9 +269,9 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
             border: OutlineInputBorder(),
           ),
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: tokens.spacing.lg),
         Text('Exercises', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
+        SizedBox(height: tokens.spacing.sm),
         ReorderableListView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),

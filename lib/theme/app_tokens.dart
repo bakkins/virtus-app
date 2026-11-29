@@ -21,7 +21,11 @@ class AppTokens extends ThemeExtension<AppTokens> {
   BorderRadius get smallRadius => BorderRadius.circular(radius.small);
 
   @override
-  AppTokens copyWith({AppSpacing? spacing, AppRadius? radius, AppIconSize? iconSize}) {
+  AppTokens copyWith({
+    AppSpacing? spacing,
+    AppRadius? radius,
+    AppIconSize? iconSize,
+  }) {
     return AppTokens(
       spacing: spacing ?? this.spacing,
       radius: radius ?? this.radius,
@@ -52,8 +56,9 @@ class AppSpacing {
 
 @immutable
 class AppRadius {
-  const AppRadius({this.small = 8, this.card = 16});
+  const AppRadius({this.tiny = 4, this.small = 8, this.card = 16});
 
+  final double tiny;
   final double small;
   final double card;
 }

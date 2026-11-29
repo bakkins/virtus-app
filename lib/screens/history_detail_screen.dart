@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:virtus_app/models/workout.dart';
+import 'package:virtus_app/theme/theme_extensions.dart';
+import 'package:virtus_app/widgets/common/app_card.dart';
 
 class HistoryDetailScreen extends StatelessWidget {
   final Workout workout;
@@ -12,24 +14,21 @@ class HistoryDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final date = MaterialLocalizations.of(context).formatMediumDate(workout.date);
+    final tokens = context.appTokens;
+    final date = MaterialLocalizations.of(
+      context,
+    ).formatMediumDate(workout.date);
 
     return Scaffold(
       appBar: AppBar(title: Text(workout.name)),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: tokens.screenPadding,
         children: [
           Text(date, style: TextStyle(color: colorScheme.onSurfaceVariant)),
-          const SizedBox(height: 8),
+          SizedBox(height: tokens.spacing.sm),
           for (final exercise in workout.exercises)
-            Container(
-              width: double.infinity,
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                color: colorScheme.surfaceContainerHighest,
-              ),
+            AppSurface(
+              margin: EdgeInsets.only(bottom: tokens.spacing.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -41,7 +40,7 @@ class HistoryDetailScreen extends StatelessWidget {
                       color: colorScheme.onSurface,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  SizedBox(height: tokens.spacing.md),
                   for (int i = 0; i < exercise.sets.length; i++)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 6),

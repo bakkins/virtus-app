@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:virtus_app/models/weekly_goals.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
+import 'package:virtus_app/theme/theme_extensions.dart';
+import 'package:virtus_app/widgets/common/section_title.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -66,14 +68,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
+
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: tokens.screenPadding,
       children: [
-        const Text(
-          'Weekly goals',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
+        const SectionTitle('Weekly goals', style: SectionTitleStyle.compact),
+        SizedBox(height: tokens.spacing.sm),
         TextField(
           key: const Key('workouts-goal-field'),
           controller: _workoutsController,
@@ -83,7 +84,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             border: OutlineInputBorder(),
           ),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: tokens.spacing.md),
         TextField(
           key: const Key('volume-goal-field'),
           controller: _volumeController,
@@ -93,19 +94,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             border: OutlineInputBorder(),
           ),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: tokens.spacing.md),
         FilledButton.icon(
           key: const Key('save-goals-button'),
           icon: const Icon(Icons.save),
           label: const Text('Save goals'),
           onPressed: _save,
         ),
-        const SizedBox(height: 16),
-        const Text(
-          'App',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
+        SizedBox(height: tokens.spacing.lg),
+        const SectionTitle('App', style: SectionTitleStyle.compact),
+        SizedBox(height: tokens.spacing.sm),
         const ListTile(
           leading: Icon(Icons.storage),
           title: Text('Storage'),
@@ -116,12 +114,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           title: Text('Version'),
           subtitle: Text('0.1.0'),
         ),
-        const SizedBox(height: 16),
-        const Text(
-          'Coming soon',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
+        SizedBox(height: tokens.spacing.lg),
+        const SectionTitle('Coming soon', style: SectionTitleStyle.compact),
+        SizedBox(height: tokens.spacing.sm),
         const ListTile(
           leading: Icon(Icons.person_outline),
           title: Text('Account'),

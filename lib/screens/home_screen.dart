@@ -11,6 +11,7 @@ import 'package:virtus_app/screens/settings_screen.dart';
 import 'package:virtus_app/screens/statistics_view.dart';
 import 'package:virtus_app/screens/workout_view.dart';
 import 'package:virtus_app/state/workout_controller.dart';
+import 'package:virtus_app/theme/theme_extensions.dart';
 import 'package:virtus_app/widgets/app_app_bar.dart';
 import 'package:virtus_app/widgets/goals_dashboard.dart';
 import 'package:virtus_app/widgets/today_plan_card.dart';
@@ -173,6 +174,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
+
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
@@ -194,9 +197,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     date: _controller.workout.date,
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 4,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: tokens.spacing.lg,
+                      vertical: tokens.spacing.xs,
                     ),
                     child: Row(
                       children: [
@@ -208,7 +211,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             onPressed: _startRoutine,
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        SizedBox(width: tokens.spacing.sm),
                         Expanded(
                           child: OutlinedButton.icon(
                             key: const Key('repeat-last-workout-button'),
@@ -217,7 +220,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             onPressed: _repeatLastWorkout,
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        SizedBox(width: tokens.spacing.sm),
                         Expanded(
                           child: _controller.startedFromRoutine
                               ? Align(

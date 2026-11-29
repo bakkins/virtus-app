@@ -23,12 +23,9 @@ class AppCard extends StatelessWidget {
 
     return Card(
       margin: margin ?? const EdgeInsets.all(8),
-      color: color ?? scheme.surfaceContainerHighest,
+      color: color ?? scheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(borderRadius: tokens.cardRadius),
-      child: Padding(
-        padding: padding ?? tokens.cardPadding,
-        child: child,
-      ),
+      child: Padding(padding: padding ?? tokens.cardPadding, child: child),
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:virtus_app/data/exercise_library.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
+import 'package:virtus_app/theme/theme_extensions.dart';
 
 class AddExerciseBottomSheet extends StatefulWidget {
   const AddExerciseBottomSheet({
@@ -145,10 +146,11 @@ class _AddExerciseBottomSheetState extends State<AddExerciseBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final typed = _searchController.text.trim();
+    final tokens = context.appTokens;
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: tokens.screenPadding,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -162,14 +164,14 @@ class _AddExerciseBottomSheetState extends State<AddExerciseBottomSheet> {
               ),
               onChanged: (_) => setState(() {}),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: tokens.spacing.md),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
                   for (final group in _groups)
                     Padding(
-                      padding: const EdgeInsets.only(right: 8),
+                      padding: EdgeInsets.only(right: tokens.spacing.sm),
                       child: FilterChip(
                         key: ValueKey('muscle-chip-$group'),
                         label: Text(group),
@@ -181,7 +183,7 @@ class _AddExerciseBottomSheetState extends State<AddExerciseBottomSheet> {
                 ],
               ),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: tokens.spacing.sm),
             Flexible(
               child: FutureBuilder<List<SavedExercise>>(
                 future: _saved,
@@ -203,7 +205,7 @@ class _AddExerciseBottomSheetState extends State<AddExerciseBottomSheet> {
                 },
               ),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: tokens.spacing.sm),
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
@@ -240,9 +242,16 @@ class _GroupHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
+
     return Padding(
       key: ValueKey('muscle-header-$group'),
-      padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
+      padding: EdgeInsets.fromLTRB(
+        tokens.spacing.sm,
+        tokens.spacing.md,
+        tokens.spacing.sm,
+        tokens.spacing.xs,
+      ),
       child: Text(
         group.toUpperCase(),
         style: TextStyle(

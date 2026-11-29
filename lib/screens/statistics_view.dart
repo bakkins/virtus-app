@@ -123,71 +123,68 @@ class _StatisticsViewState extends State<StatisticsView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(record.exerciseName, style: textTheme.titleMedium),
+              ),
+              ChoiceChip(
+                key: ValueKey('pr-metric-1-$index'),
+                label: const Text('1RM'),
+                selected: record.repCount == 1,
+                onSelected: (_) => _setPrMetric(record.templateId, 1),
+              ),
+              const SizedBox(width: 4),
+              ChoiceChip(
+                key: ValueKey('pr-metric-5-$index'),
+                label: const Text('5RM'),
+                selected: record.repCount == 5,
+                onSelected: (_) => _setPrMetric(record.templateId, 5),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Best set: ${_format(record.bestWeight)} kg × '
+            '${record.bestReps} @ RIR ${record.bestRir}',
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${_format(record.bestValue)} kg ${record.metricLabel} '
+            '(estimated) · ${_date(record.date)} · '
+            '${record.setCount} sets logged',
+            style: textTheme.bodySmall,
+          ),
+          if (manual != null) ...[
+            const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
                   child: Text(
-                    record.exerciseName,
-                    style: textTheme.titleMedium,
+                    'Manual ${manual.repCount}RM: '
+                    '${_format(manual.weight)} kg · ${_date(manual.date)}',
                   ),
                 ),
-                ChoiceChip(
-                  key: ValueKey('pr-metric-1-$index'),
-                  label: const Text('1RM'),
-                  selected: record.repCount == 1,
-                  onSelected: (_) => _setPrMetric(record.templateId, 1),
-                ),
-                const SizedBox(width: 4),
-                ChoiceChip(
-                  key: ValueKey('pr-metric-5-$index'),
-                  label: const Text('5RM'),
-                  selected: record.repCount == 5,
-                  onSelected: (_) => _setPrMetric(record.templateId, 5),
+                IconButton(
+                  key: ValueKey('delete-pr-button-$index'),
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: 'Delete manual PR',
+                  onPressed: () => _removeManualPr(manual.id),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              'Best set: ${_format(record.bestWeight)} kg × '
-              '${record.bestReps} @ RIR ${record.bestRir}',
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${_format(record.bestValue)} kg ${record.metricLabel} '
-              '(estimated) · ${_date(record.date)} · '
-              '${record.setCount} sets logged',
-              style: textTheme.bodySmall,
-            ),
-            if (manual != null) ...[
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Manual ${manual.repCount}RM: '
-                      '${_format(manual.weight)} kg · ${_date(manual.date)}',
-                    ),
-                  ),
-                  IconButton(
-                    key: ValueKey('delete-pr-button-$index'),
-                    icon: const Icon(Icons.delete_outline),
-                    tooltip: 'Delete manual PR',
-                    onPressed: () => _removeManualPr(manual.id),
-                  ),
-                ],
-              ),
-            ],
-            Align(
-              alignment: Alignment.centerRight,
-              child: OutlinedButton.icon(
-                key: ValueKey('log-pr-button-$index'),
-                icon: const Icon(Icons.add),
-                label: const Text('Log PR'),
-                onPressed: () => _logPr(record.templateId, record.repCount),
-              ),
-            ),
           ],
-        ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton.icon(
+              key: ValueKey('log-pr-button-$index'),
+              icon: const Icon(Icons.add),
+              label: const Text('Log PR'),
+              onPressed: () => _logPr(record.templateId, record.repCount),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -256,9 +253,7 @@ class _StatisticsViewState extends State<StatisticsView> {
               builder: (context, snapshot) {
                 final records = snapshot.data ?? const <PersonalRecord>[];
                 if (records.isEmpty) {
-                  return const AppCard(
-                    child: Text('No personal records yet'),
-                  );
+                  return const AppCard(child: Text('No personal records yet'));
                 }
 
                 return Column(
