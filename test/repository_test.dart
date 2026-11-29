@@ -98,6 +98,62 @@ void main() {
     expect(weekly.single.volume, 60 * 8 + 60 * 7);
   });
 
+  test('last session returns the newest completed sets for an exercise', () async {
+    await repository.saveWorkout(sampleWorkout());
+    await repository.saveWorkout(
+      Workout(
+        name: 'Push day again',
+        date: DateTime(2026, 11, 22),
+        exercises: [
+          Exercise(
+            name: 'Bench Press',
+            sets: [
+              WorkoutSet(weight: 70, reps: 6, rir: 1),
+              WorkoutSet(weight: 65, reps: 7, rir: 2),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    final template = (await stats.savedExercises()).single;
+    final last = await stats.lastSessionForExercise(template.id);
+
+    expect(last, isNotNull);
+    expect(last!.workoutName, 'Push day again');
+    expect(last.date, DateTime(2026, 11, 22));
+    expect(last.sets, hasLength(2));
+    expect(last.sets.first.weight, 70);
+    expect(last.sets.first.reps, 6);
+    expect(last.sets.first.rir, 1);
+    expect(last.sets.last.weight, 65);
+    expect(last.sets.last.reps, 7);
+  });
+
+  test('deleted workouts are skipped by last-session lookup', () async {
+    await repository.saveWorkout(sampleWorkout());
+    final newer = Workout(
+      name: 'Push day again',
+      date: DateTime(2026, 11, 22),
+      exercises: [
+        Exercise(
+          name: 'Bench Press',
+          sets: [WorkoutSet(weight: 70, reps: 6, rir: 1)],
+        ),
+      ],
+    );
+    await repository.saveWorkout(newer);
+    await repository.deleteWorkout(newer.id);
+
+    final template = (await stats.savedExercises()).single;
+    final last = await stats.lastSessionForExercise(template.id);
+
+    expect(last, isNotNull);
+    expect(last!.workoutName, 'Push day');
+    expect(last.sets, hasLength(2));
+    expect(last.sets.first.weight, 60);
+  });
+
   test('exercise templates keep their dominant muscle group', () async {
     await stats.ensureTemplate(
       name: 'Barbell Bench Press',

@@ -35,6 +35,30 @@ class SetProgress {
   double get estimatedOneRm => weight * (1 + reps / 30.0);
 }
 
+class SetHint {
+  const SetHint({
+    required this.weight,
+    required this.reps,
+    required this.rir,
+  });
+
+  final double weight;
+  final int reps;
+  final int rir;
+}
+
+class LastSession {
+  const LastSession({
+    required this.date,
+    required this.workoutName,
+    required this.sets,
+  });
+
+  final DateTime date;
+  final String workoutName;
+  final List<SetHint> sets;
+}
+
 class WeeklyVolume {
   const WeeklyVolume({required this.weekStart, required this.volume});
 
@@ -110,6 +134,7 @@ abstract class StatisticsRepository {
   });
   Future<void> deleteTemplate(String id);
   Future<List<SetProgress>> exerciseHistory(String templateId);
+  Future<LastSession?> lastSessionForExercise(String templateId);
   Future<List<WeeklyVolume>> weeklyVolume({int weeks = 12});
   Future<List<WeeklyActivity>> weeklyActivity({int weeks = 12});
   Future<List<PersonalRecord>> personalRecords();
@@ -246,6 +271,58 @@ class DriftStatisticsRepository implements StatisticsRepository {
         rir: set.rir,
       );
     }).toList();
+  }
+
+  @override
+  Future<LastSession?> lastSessionForExercise(String templateId) async {
+    final query =
+        _db.select(_db.workoutSets).join([
+            innerJoin(
+              _db.exercises,
+              _db.exercises.id.equalsExp(_db.workoutSets.exerciseId),
+            ),
+            innerJoin(
+              _db.workouts,
+              _db.workouts.id.equalsExp(_db.exercises.workoutId),
+            ),
+          ])
+          ..where(
+            _db.exercises.templateId.equals(templateId) &
+                _db.workouts.deletedAt.isNull() &
+                _db.workouts.status.equals('completed'),
+          )
+          ..orderBy([
+            OrderingTerm.desc(_db.workouts.date),
+            OrderingTerm.desc(_db.workouts.id),
+            OrderingTerm.asc(_db.exercises.position),
+            OrderingTerm.asc(_db.workoutSets.position),
+          ]);
+
+    final rows = await query.get();
+    if (rows.isEmpty) return null;
+
+    final latestWorkout = rows.first.readTable(_db.workouts);
+    final latestExercise = rows.first.readTable(_db.exercises);
+    final latest = rows
+        .where(
+          (row) =>
+              row.readTable(_db.workouts).id == latestWorkout.id &&
+              row.readTable(_db.exercises).id == latestExercise.id,
+        )
+        .map(
+          (row) => SetHint(
+            weight: row.readTable(_db.workoutSets).weight,
+            reps: row.readTable(_db.workoutSets).reps,
+            rir: row.readTable(_db.workoutSets).rir,
+          ),
+        )
+        .toList();
+
+    return LastSession(
+      date: latestWorkout.date,
+      workoutName: latestWorkout.name,
+      sets: latest,
+    );
   }
 
   @override
