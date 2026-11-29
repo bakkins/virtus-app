@@ -23,6 +23,8 @@ class HomeScreen extends StatefulWidget {
     required this.statisticsRepository,
     required this.settingsRepository,
     required this.routineRepository,
+    required this.themeMode,
+    required this.onThemeModeChanged,
     this.initialWorkout,
   });
 
@@ -30,6 +32,8 @@ class HomeScreen extends StatefulWidget {
   final StatisticsRepository statisticsRepository;
   final SettingsRepository settingsRepository;
   final RoutineRepository routineRepository;
+  final ThemeMode themeMode;
+  final Future<void> Function(ThemeMode) onThemeModeChanged;
   final Workout? initialWorkout;
 
   @override
@@ -268,6 +272,8 @@ class _HomeScreenState extends State<HomeScreen> {
               SettingsScreen(
                 repository: widget.settingsRepository,
                 onGoalsSaved: _goalsChanged,
+                themeMode: widget.themeMode,
+                onThemeModeChanged: widget.onThemeModeChanged,
               ),
             ],
           ),

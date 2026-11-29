@@ -36,6 +36,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Brightness appBrightness(WidgetTester tester) =>
+      Theme.of(tester.element(find.byType(Scaffold))).brightness;
+
   testWidgets('home screen smoke test', (tester) async {
     await pumpApp(tester);
 
@@ -465,17 +468,20 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      tester.widget<TextFormField>(find.byKey(const Key('weight-0-0')))
+      tester
+          .widget<TextFormField>(find.byKey(const Key('weight-0-0')))
           .initialValue,
       '60',
     );
     expect(
-      tester.widget<TextFormField>(find.byKey(const Key('reps-0-0')))
+      tester
+          .widget<TextFormField>(find.byKey(const Key('reps-0-0')))
           .initialValue,
       '8',
     );
     expect(
-      tester.widget<TextFormField>(find.byKey(const Key('rir-0-0')))
+      tester
+          .widget<TextFormField>(find.byKey(const Key('rir-0-0')))
           .initialValue,
       '2',
     );
@@ -525,7 +531,8 @@ void main() {
     );
     expect(find.text('2 sets'), findsOneWidget);
     expect(
-      tester.widget<TextFormField>(find.byKey(const Key('weight-0-1')))
+      tester
+          .widget<TextFormField>(find.byKey(const Key('weight-0-1')))
           .initialValue,
       '45',
     );
@@ -539,5 +546,72 @@ void main() {
 
     expect(find.text('No completed workouts yet'), findsOneWidget);
     expect(find.text('Tap + to add your first exercise'), findsOneWidget);
+  });
+
+  testWidgets('theme mode toggle switches appearance and persists selection', (
+    tester,
+  ) async {
+    final database = await pumpApp(tester);
+    final settings = DriftSettingsRepository(database);
+
+    expect(appBrightness(tester), Brightness.light);
+
+    await openSection(tester, 'settings');
+    expect(find.byKey(const Key('theme-mode-selector')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('theme-mode-dark')));
+    await tester.pumpAndSettle();
+
+    expect(appBrightness(tester), Brightness.dark);
+    expect(await settings.loadThemeMode(), ThemeMode.dark);
+    expect(
+      tester
+          .widget<RadioGroup<ThemeMode>>(
+            find.byKey(const Key('theme-mode-selector')),
+          )
+          .groupValue,
+      ThemeMode.dark,
+    );
+
+    await tester.tap(find.byKey(const Key('theme-mode-light')));
+    await tester.pumpAndSettle();
+
+    expect(appBrightness(tester), Brightness.light);
+    expect(await settings.loadThemeMode(), ThemeMode.light);
+
+    await tester.tap(find.byKey(const Key('theme-mode-system')));
+    await tester.pumpAndSettle();
+
+    expect(await settings.loadThemeMode(), ThemeMode.system);
+    expect(appBrightness(tester), Brightness.light);
+  });
+
+  testWidgets('persisted theme mode is applied on startup', (tester) async {
+    final database = db.AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final settings = DriftSettingsRepository(database);
+    await settings.saveThemeMode(ThemeMode.dark);
+
+    await tester.pumpWidget(
+      MainApp(
+        repository: DriftWorkoutRepository(database),
+        statisticsRepository: DriftStatisticsRepository(database),
+        settingsRepository: settings,
+        routineRepository: DriftRoutineRepository(database),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(appBrightness(tester), Brightness.dark);
+
+    await openSection(tester, 'settings');
+    expect(
+      tester
+          .widget<RadioGroup<ThemeMode>>(
+            find.byKey(const Key('theme-mode-selector')),
+          )
+          .groupValue,
+      ThemeMode.dark,
+    );
   });
 }

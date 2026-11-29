@@ -62,6 +62,12 @@ class _MainAppState extends State<MainApp> {
     });
   }
 
+  Future<void> _changeThemeMode(ThemeMode mode) async {
+    await widget.settingsRepository.saveThemeMode(mode);
+    if (!mounted) return;
+    setState(() => _themeMode = mode);
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -74,6 +80,8 @@ class _MainAppState extends State<MainApp> {
         settingsRepository: widget.settingsRepository,
         routineRepository: widget.routineRepository,
         initialWorkout: widget.initialWorkout,
+        themeMode: _themeMode,
+        onThemeModeChanged: _changeThemeMode,
       ),
     );
   }

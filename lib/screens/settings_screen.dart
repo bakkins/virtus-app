@@ -9,10 +9,14 @@ class SettingsScreen extends StatefulWidget {
     super.key,
     required this.repository,
     required this.onGoalsSaved,
+    required this.themeMode,
+    required this.onThemeModeChanged,
   });
 
   final SettingsRepository repository;
   final VoidCallback onGoalsSaved;
+  final ThemeMode themeMode;
+  final Future<void> Function(ThemeMode) onThemeModeChanged;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -66,6 +70,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ).showSnackBar(const SnackBar(content: Text('Weekly goals saved')));
   }
 
+  String _themeModeLabel(ThemeMode mode) => switch (mode) {
+    ThemeMode.system => 'System',
+    ThemeMode.light => 'Light',
+    ThemeMode.dark => 'Dark',
+  };
+
+  IconData _themeModeIcon(ThemeMode mode) => switch (mode) {
+    ThemeMode.system => Icons.brightness_auto,
+    ThemeMode.light => Icons.light_mode,
+    ThemeMode.dark => Icons.dark_mode,
+  };
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
@@ -100,6 +116,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
           icon: const Icon(Icons.save),
           label: const Text('Save goals'),
           onPressed: _save,
+        ),
+        SizedBox(height: tokens.spacing.lg),
+        const SectionTitle('Appearance', style: SectionTitleStyle.compact),
+        SizedBox(height: tokens.spacing.sm),
+        RadioGroup<ThemeMode>(
+          key: const Key('theme-mode-selector'),
+          groupValue: widget.themeMode,
+          onChanged: (mode) {
+            if (mode != null) widget.onThemeModeChanged(mode);
+          },
+          child: Column(
+            children: [
+              for (final mode in ThemeMode.values)
+                RadioListTile<ThemeMode>(
+                  key: Key('theme-mode-${mode.name}'),
+                  value: mode,
+                  title: Text(_themeModeLabel(mode)),
+                  secondary: Icon(_themeModeIcon(mode)),
+                ),
+            ],
+          ),
         ),
         SizedBox(height: tokens.spacing.lg),
         const SectionTitle('App', style: SectionTitleStyle.compact),
