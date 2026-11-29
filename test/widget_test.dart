@@ -30,8 +30,6 @@ void main() {
   }
 
   Future<void> openSection(WidgetTester tester, String section) async {
-    await tester.tap(find.byKey(const Key('section-menu-button')));
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(Key('section-$section')));
     await tester.pumpAndSettle();
   }
@@ -50,31 +48,27 @@ void main() {
     expect(find.text('0 / 3'), findsOneWidget);
   });
 
-  testWidgets('app bar menu switches sections', (tester) async {
+  testWidgets('bottom navigation switches sections', (tester) async {
     await pumpApp(tester);
 
-    await tester.tap(find.byKey(const Key('section-menu-button')));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bottom-navigation-bar')), findsOneWidget);
+
     await tester.tap(find.byKey(const Key('section-statistics')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Statistics'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Statistics'), findsOneWidget);
     expect(find.text('No exercises saved yet'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('section-menu-button')));
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('section-settings')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
     expect(find.text('Local SQLite database'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('section-menu-button')));
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('section-home')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Workout'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Workout'), findsOneWidget);
     expect(find.text("Today's plan"), findsOneWidget);
   });
 
@@ -84,8 +78,6 @@ void main() {
     expect(find.byKey(const Key('history-button')), findsOneWidget);
     expect(find.byKey(const Key('finish-workout-button')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('section-menu-button')));
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('section-settings')));
     await tester.pumpAndSettle();
 
@@ -383,13 +375,25 @@ void main() {
 
     expect(find.textContaining('Best set: 50 kg × 5'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('pr-metric-5-0')));
+    final prMetric = find.byKey(const Key('pr-metric-5-0'));
+    await tester.ensureVisible(prMetric);
+    await tester.pumpAndSettle();
+    await tester.tap(prMetric);
     await tester.pumpAndSettle();
 
     expect(find.textContaining('kg 5RM (estimated)'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('log-pr-button-0')));
+    final logPr = find.byKey(const Key('log-pr-button-0'));
+    await tester.ensureVisible(logPr);
     await tester.pumpAndSettle();
+    await tester.tap(logPr, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    if (find.byKey(const Key('manual-pr-reps-5')).evaluate().isEmpty) {
+      await tester.drag(find.byType(ListView), const Offset(0, -120));
+      await tester.pumpAndSettle();
+      await tester.tap(logPr);
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.byKey(const Key('manual-pr-reps-5')));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -401,7 +405,10 @@ void main() {
 
     expect(find.textContaining('Manual 5RM: 120 kg'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('delete-pr-button-0')));
+    final deletePr = find.byKey(const Key('delete-pr-button-0'));
+    await tester.ensureVisible(deletePr);
+    await tester.pumpAndSettle();
+    await tester.tap(deletePr);
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Manual 5RM: 120 kg'), findsNothing);

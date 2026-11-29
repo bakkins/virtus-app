@@ -6,14 +6,12 @@ class AppAppBar extends StatelessWidget implements PreferredSizeWidget {
   const AppAppBar({
     super.key,
     required this.section,
-    required this.onSectionChanged,
     this.onFinish,
     this.onHistory,
     this.onRoutines,
   });
 
   final HomeSection section;
-  final ValueChanged<HomeSection> onSectionChanged;
   final VoidCallback? onFinish;
   final VoidCallback? onHistory;
   final VoidCallback? onRoutines;
@@ -43,28 +41,6 @@ class AppAppBar extends StatelessWidget implements PreferredSizeWidget {
             onPressed: onHistory,
           ),
         ],
-        PopupMenuButton<HomeSection>(
-          key: const Key('section-menu-button'),
-          tooltip: 'Navigate',
-          onSelected: onSectionChanged,
-          itemBuilder: (context) => const [
-            PopupMenuItem<HomeSection>(
-              key: Key('section-home'),
-              value: HomeSection.home,
-              child: Text('Home'),
-            ),
-            PopupMenuItem<HomeSection>(
-              key: Key('section-statistics'),
-              value: HomeSection.statistics,
-              child: Text('Statistics'),
-            ),
-            PopupMenuItem<HomeSection>(
-              key: Key('section-settings'),
-              value: HomeSection.settings,
-              child: Text('Settings'),
-            ),
-          ],
-        ),
       ],
     );
   }

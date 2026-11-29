@@ -186,10 +186,35 @@ class _HomeScreenState extends State<HomeScreen> {
         return Scaffold(
           appBar: AppAppBar(
             section: _section,
-            onSectionChanged: _selectSection,
             onFinish: _controller.exercises.isEmpty ? null : _finishWorkout,
             onHistory: _openHistory,
             onRoutines: _openRoutines,
+          ),
+          bottomNavigationBar: NavigationBar(
+            key: const Key('bottom-navigation-bar'),
+            selectedIndex: _section.index,
+            onDestinationSelected: (index) =>
+                _selectSection(HomeSection.values[index]),
+            destinations: const [
+              NavigationDestination(
+                key: Key('section-home'),
+                icon: Icon(Icons.fitness_center_outlined),
+                selectedIcon: Icon(Icons.fitness_center),
+                label: 'Home',
+              ),
+              NavigationDestination(
+                key: Key('section-statistics'),
+                icon: Icon(Icons.bar_chart_outlined),
+                selectedIcon: Icon(Icons.bar_chart),
+                label: 'Statistics',
+              ),
+              NavigationDestination(
+                key: Key('section-settings'),
+                icon: Icon(Icons.settings_outlined),
+                selectedIcon: Icon(Icons.settings),
+                label: 'Settings',
+              ),
+            ],
           ),
           body: IndexedStack(
             index: _section.index,
