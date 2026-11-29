@@ -3,17 +3,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:virtus_app/data/database.dart' as db;
 import 'package:virtus_app/main.dart';
+import 'package:virtus_app/models/auth_user.dart';
 import 'package:virtus_app/models/exercise.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/models/workout_set.dart';
+import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/repositories/drift_workout_repository.dart';
 import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
 import 'package:virtus_app/widgets/today_plan_card.dart';
+import 'fakes/fake_auth_repository.dart';
 
 void main() {
-  Future<db.AppDatabase> pumpApp(WidgetTester tester) async {
+  Future<db.AppDatabase> pumpApp(
+    WidgetTester tester, {
+    AuthRepository? authRepository,
+  }) async {
     final database = db.AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
 
@@ -23,6 +29,7 @@ void main() {
         statisticsRepository: DriftStatisticsRepository(database),
         settingsRepository: DriftSettingsRepository(database),
         routineRepository: DriftRoutineRepository(database),
+        authRepository: authRepository ?? const UnconfiguredAuthRepository(),
       ),
     );
     await tester.pumpAndSettle();
@@ -31,6 +38,15 @@ void main() {
 
   Future<void> openSection(WidgetTester tester, String section) async {
     await tester.tap(find.byKey(Key('section-$section')));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openAccountSection(WidgetTester tester) async {
+    await openSection(tester, 'settings');
+    await tester.drag(
+      find.byKey(const Key('settings-list')),
+      const Offset(0, -600),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -606,5 +622,154 @@ void main() {
           .groupValue,
       ThemeMode.dark,
     );
+  });
+
+  testWidgets('account shows sign in form when configured', (tester) async {
+    final auth = FakeAuthRepository();
+    addTearDown(auth.dispose);
+    await pumpApp(tester, authRepository: auth);
+    await openAccountSection(tester);
+
+    expect(find.byKey(const Key('account-email-field')), findsOneWidget);
+    expect(find.byKey(const Key('account-password-field')), findsOneWidget);
+    expect(find.byKey(const Key('account-sign-in-button')), findsOneWidget);
+    expect(find.byKey(const Key('account-sign-up-button')), findsOneWidget);
+  });
+
+  testWidgets('account sign in and sign out update the section', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository();
+    addTearDown(auth.dispose);
+    await pumpApp(tester, authRepository: auth);
+    await openAccountSection(tester);
+
+    await tester.enterText(
+      find.byKey(const Key('account-email-field')),
+      'test@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const Key('account-password-field')),
+      'password',
+    );
+    await tester.pumpAndSettle();
+
+    final signInButton = find.byKey(const Key('account-sign-in-button'));
+    await tester.ensureVisible(signInButton);
+    await tester.pumpAndSettle();
+    await tester.tap(signInButton);
+    await tester.pumpAndSettle();
+
+    final currentEmail = find.byKey(
+      const Key('account-current-email'),
+      skipOffstage: false,
+    );
+    expect(currentEmail, findsOneWidget);
+    expect(find.text('test@example.com', skipOffstage: false), findsOneWidget);
+    expect(
+      find.byKey(const Key('account-email-field'), skipOffstage: false),
+      findsNothing,
+    );
+
+    final signOut = find.byKey(
+      const Key('account-sign-out-button'),
+      skipOffstage: false,
+    );
+    await tester.ensureVisible(signOut);
+    await tester.pumpAndSettle();
+    await tester.tap(signOut);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('account-email-field')), findsOneWidget);
+    expect(
+      find.byKey(const Key('account-current-email'), skipOffstage: false),
+      findsNothing,
+    );
+  });
+
+  testWidgets('account sign up shows the signed in state', (tester) async {
+    final auth = FakeAuthRepository();
+    addTearDown(auth.dispose);
+    await pumpApp(tester, authRepository: auth);
+    await openAccountSection(tester);
+
+    await tester.enterText(
+      find.byKey(const Key('account-email-field')),
+      'new@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const Key('account-password-field')),
+      'password',
+    );
+    await tester.pumpAndSettle();
+
+    final signUpButton = find.byKey(const Key('account-sign-up-button'));
+    await tester.ensureVisible(signUpButton);
+    await tester.pumpAndSettle();
+    await tester.tap(signUpButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('new@example.com', skipOffstage: false), findsOneWidget);
+    expect(
+      find.byKey(const Key('account-sign-out-button'), skipOffstage: false),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('account displays auth errors', (tester) async {
+    final auth = FakeAuthRepository(
+      signInError: const AuthFailure('Invalid email or password.'),
+    );
+    addTearDown(auth.dispose);
+    await pumpApp(tester, authRepository: auth);
+    await openAccountSection(tester);
+
+    await tester.enterText(
+      find.byKey(const Key('account-email-field')),
+      'test@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const Key('account-password-field')),
+      'wrong-password',
+    );
+    await tester.pumpAndSettle();
+
+    final signInButton = find.byKey(const Key('account-sign-in-button'));
+    await tester.ensureVisible(signInButton);
+    await tester.pumpAndSettle();
+    await tester.tap(signInButton);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const Key('account-auth-error'), skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Invalid email or password.', skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('account-email-field')), findsOneWidget);
+  });
+
+  testWidgets('account reports unconfigured online features', (tester) async {
+    await pumpApp(tester);
+    await openAccountSection(tester);
+
+    expect(find.byKey(const Key('account-unconfigured')), findsOneWidget);
+    expect(find.byKey(const Key('account-email-field')), findsNothing);
+  });
+
+  testWidgets('account shows existing signed in user on startup', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository(
+      user: const AuthUser(id: 'user-1', email: 'saved@example.com'),
+    );
+    addTearDown(auth.dispose);
+    await pumpApp(tester, authRepository: auth);
+    await openAccountSection(tester);
+
+    expect(find.text('saved@example.com'), findsOneWidget);
+    expect(find.byKey(const Key('account-sign-out-button')), findsOneWidget);
   });
 }

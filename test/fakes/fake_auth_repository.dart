@@ -1,0 +1,50 @@
+import 'dart:async';
+
+import 'package:virtus_app/models/auth_user.dart';
+import 'package:virtus_app/repositories/auth_repository.dart';
+
+class FakeAuthRepository implements AuthRepository {
+  FakeAuthRepository({this.user, this.signInError, this.signUpError});
+
+  AuthUser? user;
+  final AuthFailure? signInError;
+  final AuthFailure? signUpError;
+
+  final StreamController<AuthUser?> _controller =
+      StreamController<AuthUser?>.broadcast();
+
+  @override
+  bool get isConfigured => true;
+
+  @override
+  AuthUser? get currentUser => user;
+
+  @override
+  Stream<AuthUser?> authStateChanges() => _controller.stream;
+
+  @override
+  Future<void> signIn({required String email, required String password}) async {
+    if (signInError != null) throw signInError!;
+    _emit(AuthUser(id: 'user-1', email: email));
+  }
+
+  @override
+  Future<void> signUp({required String email, required String password}) async {
+    if (signUpError != null) throw signUpError!;
+    _emit(AuthUser(id: 'user-1', email: email));
+  }
+
+  @override
+  Future<void> signOut() async {
+    _emit(null);
+  }
+
+  void dispose() {
+    _controller.close();
+  }
+
+  void _emit(AuthUser? value) {
+    user = value;
+    _controller.add(value);
+  }
+}
