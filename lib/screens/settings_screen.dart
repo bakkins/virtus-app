@@ -2,15 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:virtus_app/models/weekly_goals.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
+import 'package:virtus_app/repositories/sync_repository.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
 import 'package:virtus_app/widgets/account_section.dart';
 import 'package:virtus_app/widgets/common/section_title.dart';
+import 'package:virtus_app/widgets/sync_section.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
     required this.repository,
     required this.authRepository,
+    this.syncRepository = const NoopSyncRepository(),
     required this.onGoalsSaved,
     required this.themeMode,
     required this.onThemeModeChanged,
@@ -18,6 +21,7 @@ class SettingsScreen extends StatefulWidget {
 
   final SettingsRepository repository;
   final AuthRepository authRepository;
+  final SyncRepository syncRepository;
   final VoidCallback onGoalsSaved;
   final ThemeMode themeMode;
   final Future<void> Function(ThemeMode) onThemeModeChanged;
@@ -141,15 +145,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SectionTitle('Account', style: SectionTitleStyle.compact),
         SizedBox(height: tokens.spacing.sm),
         AccountSection(repository: widget.authRepository),
+        SizedBox(height: tokens.spacing.md),
+        SyncSection(
+          authRepository: widget.authRepository,
+          syncRepository: widget.syncRepository,
+        ),
         SizedBox(height: tokens.spacing.lg),
         const SectionTitle('Coming soon', style: SectionTitleStyle.compact),
         SizedBox(height: tokens.spacing.sm),
-        const ListTile(
-          leading: Icon(Icons.cloud_off),
-          title: Text('Sync'),
-          subtitle: Text('Not available offline'),
-          enabled: false,
-        ),
         const ListTile(
           leading: Icon(Icons.people_outline),
           title: Text('Friends'),
