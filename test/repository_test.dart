@@ -426,4 +426,53 @@ void main() {
 
     expect(await routines.loadRoutines(), isEmpty);
   });
+
+  test('completed sync list includes deleted workout tombstones', () async {
+    final workout = sampleWorkout();
+    await repository.saveWorkout(workout);
+    await repository.deleteWorkout(workout.id);
+
+    final syncable = await repository.loadCompletedForSync();
+
+    expect(syncable, hasLength(1));
+    expect(syncable.single.id, workout.id);
+    expect(syncable.single.deletedAt, isNotNull);
+    expect(await repository.loadHistory(), isEmpty);
+  });
+
+  test('replacing a synced workout overwrites the local workout tree', () async {
+    final original = sampleWorkout();
+    await repository.saveWorkout(original);
+
+    final incoming = Workout(
+      id: original.id,
+      name: 'Synced push day',
+      date: DateTime(2026, 12, 1, 9),
+      createdAt: original.createdAt,
+      updatedAt: DateTime(2026, 12, 1, 10),
+      exercises: [
+        Exercise(
+          name: 'Squat',
+          sets: [WorkoutSet(weight: 100, reps: 5, rir: 1)],
+        ),
+      ],
+    );
+
+    await repository.replaceSyncedWorkout(incoming);
+
+    final history = await repository.loadHistory();
+    expect(history, hasLength(1));
+    expect(history.single.name, 'Synced push day');
+    expect(history.single.exercises.single.name, 'Squat');
+    expect(history.single.exercises.single.sets.single.weight, 100);
+  });
+
+  test('last sync timestamp persists', () async {
+    expect(await settings.loadLastSyncAt(), isNull);
+
+    final syncedAt = DateTime(2026, 12, 1, 10, 30);
+    await settings.saveLastSyncAt(syncedAt);
+
+    expect(await settings.loadLastSyncAt(), syncedAt.toUtc());
+  });
 }

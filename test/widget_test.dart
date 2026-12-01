@@ -12,13 +12,17 @@ import 'package:virtus_app/repositories/drift_workout_repository.dart';
 import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
+import 'package:virtus_app/repositories/sync_repository.dart';
+import 'package:virtus_app/screens/history_grouping.dart';
 import 'package:virtus_app/widgets/today_plan_card.dart';
 import 'fakes/fake_auth_repository.dart';
+import 'fakes/fake_sync_repository.dart';
 
 void main() {
   Future<db.AppDatabase> pumpApp(
     WidgetTester tester, {
     AuthRepository? authRepository,
+    SyncRepository? syncRepository,
   }) async {
     final database = db.AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
@@ -30,6 +34,7 @@ void main() {
         settingsRepository: DriftSettingsRepository(database),
         routineRepository: DriftRoutineRepository(database),
         authRepository: authRepository ?? const UnconfiguredAuthRepository(),
+        syncRepository: syncRepository ?? const NoopSyncRepository(),
       ),
     );
     await tester.pumpAndSettle();
@@ -267,6 +272,14 @@ void main() {
     await tester.ensureVisible(save);
     await tester.pumpAndSettle();
     await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    // Saving closes the editor and returns to the routines list instead of
+    // leaving the Routines screen entirely.
+    expect(find.widgetWithText(AppBar, 'Routines'), findsOneWidget);
+    expect(find.byKey(const ValueKey('routine-Push day')), findsOneWidget);
+
+    await tester.pageBack();
     await tester.pumpAndSettle();
 
     expect(find.text('Workout'), findsOneWidget);
@@ -557,6 +570,79 @@ void main() {
     expect(find.text('Tap + to add your first exercise'), findsOneWidget);
   });
 
+  testWidgets('history groups older workouts by week and month', (
+    tester,
+  ) async {
+    final database = db.AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final repository = DriftWorkoutRepository(database);
+    final now = DateTime.now();
+    final twoWeeksAgo = now.subtract(const Duration(days: 14));
+    final twoMonthsAgo = DateTime(now.year, now.month - 2, 15, 12);
+
+    for (final entry in {
+      'Today session': now,
+      'Two weeks ago': twoWeeksAgo,
+      'Two months ago': twoMonthsAgo,
+    }.entries) {
+      await repository.saveWorkout(
+        Workout(name: entry.key, date: entry.value, exercises: []),
+      );
+    }
+
+    await tester.pumpWidget(
+      MainApp(
+        repository: repository,
+        statisticsRepository: DriftStatisticsRepository(database),
+        settingsRepository: DriftSettingsRepository(database),
+        routineRepository: DriftRoutineRepository(database),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('history-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Recent'), findsOneWidget);
+    expect(find.text('Past weeks'), findsOneWidget);
+    expect(find.text('Older'), findsOneWidget);
+    expect(find.text('Today session'), findsOneWidget);
+    expect(find.text('Two weeks ago'), findsNothing);
+
+    String dateKey(DateTime date) => '${date.year}-${date.month}-${date.day}';
+
+    final week = startOfWeek(twoWeeksAgo);
+    final weekTile = find.byKey(ValueKey('history-week-${dateKey(week)}'));
+    await tester.ensureVisible(weekTile);
+    await tester.pumpAndSettle();
+    await tester.tap(weekTile);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Two weeks ago'), findsOneWidget);
+    expect(find.text('Two months ago'), findsNothing);
+
+    final monthTile = find.byKey(
+      ValueKey('history-month-${twoMonthsAgo.year}-${twoMonthsAgo.month}'),
+    );
+    await tester.ensureVisible(monthTile);
+    await tester.pumpAndSettle();
+    await tester.tap(monthTile);
+    await tester.pumpAndSettle();
+
+    final monthWeek = startOfWeek(twoMonthsAgo);
+    final monthWeekTile = find.byKey(
+      ValueKey('history-week-${dateKey(monthWeek)}'),
+    );
+    await tester.ensureVisible(monthWeekTile);
+    await tester.pumpAndSettle();
+    expect(monthWeekTile, findsOneWidget);
+
+    await tester.tap(monthWeekTile);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Two months ago'), findsOneWidget);
+  });
+
   testWidgets('theme mode toggle switches appearance and persists selection', (
     tester,
   ) async {
@@ -771,5 +857,102 @@ void main() {
 
     expect(find.text('saved@example.com'), findsOneWidget);
     expect(find.byKey(const Key('account-sign-out-button')), findsOneWidget);
+  });
+
+  testWidgets('sync section prompts sign in when signed out', (tester) async {
+    await pumpApp(tester);
+    await openAccountSection(tester);
+
+    expect(find.byKey(const Key('sync-section')), findsOneWidget);
+    expect(
+      find.text('Sign in to sync completed workouts', skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('sync-now-button'), skipOffstage: false),
+      findsNothing,
+    );
+  });
+
+  testWidgets('sync runs on sign in and shows the result', (tester) async {
+    final auth = FakeAuthRepository();
+    addTearDown(auth.dispose);
+    final sync = FakeSyncRepository();
+    await pumpApp(tester, authRepository: auth, syncRepository: sync);
+    await openAccountSection(tester);
+
+    await tester.enterText(
+      find.byKey(const Key('account-email-field')),
+      'test@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const Key('account-password-field')),
+      'password',
+    );
+    await tester.pumpAndSettle();
+
+    final signInButton = find.byKey(const Key('account-sign-in-button'));
+    await tester.ensureVisible(signInButton);
+    await tester.pumpAndSettle();
+    await tester.tap(signInButton);
+    await tester.pumpAndSettle();
+
+    expect(sync.callCount, 1);
+    expect(
+      find.text('Sync complete · 1 pushed · 2 pulled', skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('sync-now-button'), skipOffstage: false),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('sync now button triggers a manual sync', (tester) async {
+    final auth = FakeAuthRepository(
+      user: const AuthUser(id: 'user-1', email: 'saved@example.com'),
+    );
+    addTearDown(auth.dispose);
+    final sync = FakeSyncRepository();
+    await pumpApp(tester, authRepository: auth, syncRepository: sync);
+    await openAccountSection(tester);
+
+    await tester.pumpAndSettle();
+    expect(sync.callCount, 1);
+
+    final syncButton = find.byKey(
+      const Key('sync-now-button'),
+      skipOffstage: false,
+    );
+    await tester.ensureVisible(syncButton);
+    await tester.pumpAndSettle();
+    await tester.tap(syncButton);
+    await tester.pumpAndSettle();
+
+    expect(sync.callCount, 2);
+    expect(
+      find.text('Sync complete · 1 pushed · 2 pulled', skipOffstage: false),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('sync displays friendly errors', (tester) async {
+    final auth = FakeAuthRepository(
+      user: const AuthUser(id: 'user-1', email: 'saved@example.com'),
+    );
+    addTearDown(auth.dispose);
+    final sync = FakeSyncRepository(
+      error: Exception('Failed host lookup: supabase'),
+    );
+    await pumpApp(tester, authRepository: auth, syncRepository: sync);
+    await openAccountSection(tester);
+
+    expect(
+      find.text(
+        'Cannot reach the server. Check your connection and Supabase config.',
+        skipOffstage: false,
+      ),
+      findsOneWidget,
+    );
   });
 }
