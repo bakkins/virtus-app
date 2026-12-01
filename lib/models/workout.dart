@@ -9,6 +9,7 @@ class Workout {
   DateTime date;
   DateTime createdAt;
   DateTime updatedAt;
+  DateTime? deletedAt;
   List<Exercise> exercises;
 
   Workout({
@@ -17,6 +18,7 @@ class Workout {
     required this.date,
     DateTime? createdAt,
     DateTime? updatedAt,
+    this.deletedAt,
     required this.exercises,
   }) : id = id ?? const Uuid().v4(),
        createdAt = createdAt ?? DateTime.now(),
@@ -38,6 +40,7 @@ class Workout {
     'date': date.toIso8601String(),
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
+    'deletedAt': deletedAt?.toIso8601String(),
     'exercises': exercises.map((e) => e.toJson()).toList(),
   };
 
@@ -47,6 +50,7 @@ class Workout {
     date: DateTime.parse(json['date'] as String),
     createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
     updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
+    deletedAt: DateTime.tryParse(json['deletedAt'] as String? ?? ''),
     exercises: (json['exercises'] as List<dynamic>)
         .map((e) => Exercise.fromJson(e as Map<String, dynamic>))
         .toList(),

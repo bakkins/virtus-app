@@ -73,6 +73,34 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
+  Future<List<Workout>> loadCompletedForSync() async {
+    final rows =
+        await (_db.select(_db.workouts)
+              ..where((w) => w.status.equals(_completed))
+              ..orderBy([(w) => OrderingTerm.asc(w.updatedAt)]))
+            .get();
+
+    return Future.wait(rows.map(_hydrate));
+  }
+
+  @override
+  Future<void> replaceSyncedWorkout(Workout workout) async {
+    await _db.transaction(() async {
+      await (_db.delete(
+        _db.exercises,
+      )..where((e) => e.workoutId.equals(workout.id))).go();
+      await (_db.delete(
+        _db.workouts,
+      )..where((w) => w.id.equals(workout.id))).go();
+      await _insertTree(
+        workout,
+        status: _completed,
+        deletedAt: workout.deletedAt,
+      );
+    });
+  }
+
+  @override
   Future<void> deleteWorkout(String id) async {
     final now = DateTime.now();
     await (_db.update(_db.workouts)..where((w) => w.id.equals(id))).write(
@@ -80,7 +108,11 @@ class DriftWorkoutRepository implements WorkoutRepository {
     );
   }
 
-  Future<void> _insertTree(Workout workout, {required String status}) async {
+  Future<void> _insertTree(
+    Workout workout, {
+    required String status,
+    DateTime? deletedAt,
+  }) async {
     await _db
         .into(_db.workouts)
         .insert(
@@ -90,6 +122,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
             date: workout.date,
             createdAt: workout.createdAt,
             updatedAt: workout.updatedAt,
+            deletedAt: Value(deletedAt),
             status: Value(status),
           ),
         );
@@ -198,6 +231,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
       date: row.date,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
+      deletedAt: row.deletedAt,
       exercises: exercises,
     );
   }

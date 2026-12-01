@@ -5,5 +5,7 @@ abstract class WorkoutRepository {
   Future<void> saveCurrent(Workout workout);
   Future<void> saveWorkout(Workout workout);
   Future<List<Workout>> loadHistory();
+  Future<List<Workout>> loadCompletedForSync();
+  Future<void> replaceSyncedWorkout(Workout workout);
   Future<void> deleteWorkout(String id);
 }
