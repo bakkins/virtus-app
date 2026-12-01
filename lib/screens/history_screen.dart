@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/repositories/workout_repository.dart';
 import 'package:virtus_app/screens/history_detail_screen.dart';
+import 'package:virtus_app/screens/history_grouping.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
 import 'package:virtus_app/widgets/common/app_card.dart';
+import 'package:virtus_app/widgets/common/section_title.dart';
 
 class HistoryScreen extends StatefulWidget {
   final WorkoutRepository repository;
@@ -48,6 +50,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return confirmed ?? false;
   }
 
+  Future<void> _delete(Workout workout) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await widget.repository.deleteWorkout(workout.id);
+    if (!mounted) return;
+    messenger.showSnackBar(const SnackBar(content: Text('Workout deleted')));
+    _refresh();
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
@@ -67,48 +77,143 @@ class _HistoryScreenState extends State<HistoryScreen> {
           if (workouts.isEmpty) {
             return const Center(child: Text('No finished workouts yet'));
           }
+
+          final sections = groupHistory(workouts, DateTime.now());
+          final hasOlder =
+              sections.recentWeeks.isNotEmpty || sections.months.isNotEmpty;
+
           return RefreshIndicator(
             onRefresh: _refresh,
-            child: ListView.builder(
+            child: ListView(
               padding: tokens.screenPadding,
-              itemCount: workouts.length,
-              itemBuilder: (context, i) {
-                final workout = workouts[i];
-                return Dismissible(
-                  key: ValueKey(workout.id),
-                  direction: DismissDirection.endToStart,
-                  confirmDismiss: (_) => _confirmDelete(context, workout),
-                  onDismissed: (_) async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    await widget.repository.deleteWorkout(workout.id);
-                    if (!mounted) return;
-                    messenger.showSnackBar(
-                      const SnackBar(content: Text('Workout deleted')),
-                    );
-                    _refresh();
-                  },
-                  background: Container(
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: 16),
-                    margin: const EdgeInsets.only(bottom: 12),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.errorContainer,
-                      borderRadius: BorderRadius.circular(16),
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                if (sections.recent.isNotEmpty) ...[
+                  if (hasOlder) ...[
+                    const SectionTitle(
+                      'Recent',
+                      style: SectionTitleStyle.compact,
                     ),
-                    child: Icon(
-                      Icons.delete,
-                      color: Theme.of(context).colorScheme.onErrorContainer,
-                    ),
+                    SizedBox(height: tokens.spacing.sm),
+                  ],
+                  for (final workout in sections.recent)
+                    _dismissibleTile(workout),
+                ],
+                if (sections.recentWeeks.isNotEmpty) ...[
+                  SizedBox(height: tokens.spacing.sm),
+                  const SectionTitle(
+                    'Past weeks',
+                    style: SectionTitleStyle.compact,
                   ),
-                  child: _HistoryTile(workout: workout),
-                );
-              },
+                  SizedBox(height: tokens.spacing.sm),
+                  for (final week in sections.recentWeeks) _weekTile(week),
+                ],
+                if (sections.months.isNotEmpty) ...[
+                  SizedBox(height: tokens.spacing.sm),
+                  const SectionTitle('Older', style: SectionTitleStyle.compact),
+                  SizedBox(height: tokens.spacing.sm),
+                  for (final month in sections.months) _monthTile(month),
+                ],
+              ],
             ),
           );
         },
       ),
     );
   }
+
+  Widget _dismissibleTile(Workout workout) {
+    return Dismissible(
+      key: ValueKey('history-workout-${workout.id}'),
+      direction: DismissDirection.endToStart,
+      confirmDismiss: (_) => _confirmDelete(context, workout),
+      onDismissed: (_) => _delete(workout),
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 16),
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.errorContainer,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Icon(
+          Icons.delete,
+          color: Theme.of(context).colorScheme.onErrorContainer,
+        ),
+      ),
+      child: _HistoryTile(workout: workout),
+    );
+  }
+
+  Widget _weekTile(HistoryWeek week) {
+    final tokens = context.appTokens;
+
+    return AppCard(
+      margin: EdgeInsets.only(bottom: tokens.spacing.sm),
+      padding: EdgeInsets.zero,
+      child: ExpansionTile(
+        key: ValueKey('history-week-${_dateKey(week.start)}'),
+        shape: const Border(),
+        collapsedShape: const Border(),
+        tilePadding: EdgeInsets.symmetric(horizontal: tokens.spacing.lg),
+        childrenPadding: EdgeInsets.fromLTRB(
+          tokens.spacing.lg,
+          0,
+          tokens.spacing.lg,
+          tokens.spacing.sm,
+        ),
+        title: Text(_weekLabel(week.start)),
+        subtitle: Text(
+          '${week.workouts.length} '
+          '${week.workouts.length == 1 ? 'workout' : 'workouts'} · '
+          '${week.totalSets} sets',
+        ),
+        children: [
+          for (final workout in week.workouts) _dismissibleTile(workout),
+        ],
+      ),
+    );
+  }
+
+  Widget _monthTile(HistoryMonth month) {
+    final tokens = context.appTokens;
+    final localizations = MaterialLocalizations.of(context);
+
+    return AppCard(
+      margin: EdgeInsets.only(bottom: tokens.spacing.md),
+      padding: EdgeInsets.zero,
+      child: ExpansionTile(
+        key: ValueKey('history-month-${month.month.year}-${month.month.month}'),
+        shape: const Border(),
+        collapsedShape: const Border(),
+        tilePadding: EdgeInsets.symmetric(horizontal: tokens.spacing.lg),
+        childrenPadding: EdgeInsets.fromLTRB(
+          tokens.spacing.sm,
+          0,
+          tokens.spacing.sm,
+          tokens.spacing.sm,
+        ),
+        title: Text(localizations.formatMonthYear(month.month)),
+        subtitle: Text(
+          '${month.workoutCount} '
+          '${month.workoutCount == 1 ? 'workout' : 'workouts'} · '
+          '${month.weeks.length} '
+          '${month.weeks.length == 1 ? 'week' : 'weeks'}',
+        ),
+        children: [for (final week in month.weeks) _weekTile(week)],
+      ),
+    );
+  }
+
+  String _weekLabel(DateTime start) {
+    final thisWeek = startOfWeek(DateTime.now());
+    if (start.isAtSameMomentAs(thisWeek)) return 'This week';
+    if (start.isAtSameMomentAs(addDays(thisWeek, -7))) return 'Last week';
+    final date = MaterialLocalizations.of(context).formatMediumDate(start);
+    return 'Week of $date';
+  }
+
+  String _dateKey(DateTime date) => '${date.year}-${date.month}-${date.day}';
 }
 
 class _HistoryTile extends StatelessWidget {

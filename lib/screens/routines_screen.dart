@@ -144,7 +144,6 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
       _routines = widget.repository.loadRoutines();
     });
     _showMessage('Routine saved');
-    Navigator.of(context).pop(true);
   }
 
   Future<void> _delete() async {
@@ -180,7 +179,6 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
       _routines = widget.repository.loadRoutines();
     });
     _showMessage('Routine deleted');
-    Navigator.of(context).pop(true);
   }
 
   @override
