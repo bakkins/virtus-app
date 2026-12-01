@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:virtus_app/models/routine.dart';
+import 'package:virtus_app/models/user_profile.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
+import 'package:virtus_app/repositories/profile_repository.dart';
 import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
 import 'package:virtus_app/repositories/sync_repository.dart';
 import 'package:virtus_app/repositories/workout_repository.dart';
 import 'package:virtus_app/screens/history_screen.dart';
+import 'package:virtus_app/screens/profile_screen.dart';
 import 'package:virtus_app/screens/routines_screen.dart';
 import 'package:virtus_app/screens/settings_screen.dart';
 import 'package:virtus_app/screens/statistics_view.dart';
 import 'package:virtus_app/screens/workout_view.dart';
+import 'package:virtus_app/services/image_picker_service.dart';
 import 'package:virtus_app/state/workout_controller.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
 import 'package:virtus_app/widgets/app_app_bar.dart';
@@ -27,6 +31,8 @@ class HomeScreen extends StatefulWidget {
     required this.routineRepository,
     required this.authRepository,
     this.syncRepository = const NoopSyncRepository(),
+    this.profileRepository = const NoopProfileRepository(),
+    this.imagePicker = const NoopImagePickerService(),
     required this.themeMode,
     required this.onThemeModeChanged,
     this.initialWorkout,
@@ -38,6 +44,8 @@ class HomeScreen extends StatefulWidget {
   final RoutineRepository routineRepository;
   final AuthRepository authRepository;
   final SyncRepository syncRepository;
+  final ProfileRepository profileRepository;
+  final ImagePickerService imagePicker;
   final ThemeMode themeMode;
   final Future<void> Function(ThemeMode) onThemeModeChanged;
   final Workout? initialWorkout;
@@ -50,12 +58,25 @@ class _HomeScreenState extends State<HomeScreen> {
   HomeSection _section = HomeSection.home;
   int _goalsRevision = 0;
   int _exerciseRevision = 0;
+  UserProfile _profile = UserProfile.empty;
 
   late final WorkoutController _controller = WorkoutController(
     workout: widget.initialWorkout,
     repository: widget.repository,
     statisticsRepository: widget.statisticsRepository,
   );
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    final profile = await widget.profileRepository.load();
+    if (!mounted) return;
+    setState(() => _profile = profile);
+  }
 
   void _selectSection(HomeSection section) {
     setState(() => _section = section);
@@ -103,6 +124,19 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (_) => HistoryScreen(repository: widget.repository),
       ),
     );
+  }
+
+  Future<void> _openProfile() async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ProfileScreen(
+          profileRepository: widget.profileRepository,
+          authRepository: widget.authRepository,
+          imagePicker: widget.imagePicker,
+        ),
+      ),
+    );
+    if (saved == true) _loadProfile();
   }
 
   Future<void> _openRoutines() {
@@ -192,9 +226,11 @@ class _HomeScreenState extends State<HomeScreen> {
         return Scaffold(
           appBar: AppAppBar(
             section: _section,
+            profile: _profile,
             onFinish: _controller.exercises.isEmpty ? null : _finishWorkout,
             onHistory: _openHistory,
             onRoutines: _openRoutines,
+            onProfile: _openProfile,
           ),
           bottomNavigationBar: NavigationBar(
             key: const Key('bottom-navigation-bar'),

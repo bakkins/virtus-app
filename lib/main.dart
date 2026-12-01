@@ -5,6 +5,7 @@ import 'package:virtus_app/data/database.dart' as db;
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/repositories/drift_workout_repository.dart';
+import 'package:virtus_app/repositories/profile_repository.dart';
 import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
@@ -13,6 +14,7 @@ import 'package:virtus_app/repositories/supabase_sync_repository.dart';
 import 'package:virtus_app/repositories/sync_repository.dart';
 import 'package:virtus_app/repositories/workout_repository.dart';
 import 'package:virtus_app/screens/home_screen.dart';
+import 'package:virtus_app/services/image_picker_service.dart';
 import 'package:virtus_app/theme/app_theme.dart';
 
 void main() async {
@@ -43,6 +45,12 @@ void main() async {
         )
       : const NoopSyncRepository();
 
+  final ProfileRepository localProfile = LocalProfileRepository(database);
+  final ProfileRepository profileRepository = config.hasSupabaseConfig
+      ? SupabaseProfileRepository(local: localProfile)
+      : localProfile;
+  final ImagePickerService imagePicker = DeviceImagePickerService();
+
   final workout = await repository.loadCurrent();
 
   runApp(
@@ -53,6 +61,8 @@ void main() async {
       routineRepository: routineRepository,
       authRepository: authRepository,
       syncRepository: syncRepository,
+      profileRepository: profileRepository,
+      imagePicker: imagePicker,
       initialWorkout: workout,
     ),
   );
@@ -67,6 +77,8 @@ class MainApp extends StatefulWidget {
     required this.routineRepository,
     this.authRepository = const UnconfiguredAuthRepository(),
     this.syncRepository = const NoopSyncRepository(),
+    this.profileRepository = const NoopProfileRepository(),
+    this.imagePicker = const NoopImagePickerService(),
     this.initialWorkout,
   });
 
@@ -76,6 +88,8 @@ class MainApp extends StatefulWidget {
   final RoutineRepository routineRepository;
   final AuthRepository authRepository;
   final SyncRepository syncRepository;
+  final ProfileRepository profileRepository;
+  final ImagePickerService imagePicker;
   final Workout? initialWorkout;
 
   @override
@@ -113,6 +127,8 @@ class _MainAppState extends State<MainApp> {
         routineRepository: widget.routineRepository,
         authRepository: widget.authRepository,
         syncRepository: widget.syncRepository,
+        profileRepository: widget.profileRepository,
+        imagePicker: widget.imagePicker,
         initialWorkout: widget.initialWorkout,
         themeMode: _themeMode,
         onThemeModeChanged: _changeThemeMode,
