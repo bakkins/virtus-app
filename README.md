@@ -14,7 +14,7 @@ The app runs fully offline when Supabase is not configured. To enable Account/Au
    supabase migration up
    supabase status
    ```
-   `supabase migration up` creates the workout sync tables and RLS policies. Run it once after starting a fresh local stack.
+   `supabase migration up` creates the workout sync/profile tables, the avatar storage bucket, and RLS policies. Run it once after starting a fresh local stack.
 4. Copy `dart_defines.example.json` to a local file such as `dart_defines.local.json` and replace the anon key with the local anon key from `supabase status`. The local file is gitignored.
 5. Run the app with:
    ```powershell
@@ -43,3 +43,13 @@ Sync runs only for signed-in users and only includes completed workouts plus the
 - Conflicts use last-updated-wins.
 - Deleted workouts are synced as tombstones so they stay deleted on other devices.
 - Signed-out and unconfigured apps remain fully offline.
+
+### User profile
+
+Tap the avatar button in the top bar to edit your profile.
+
+- Display name, bio, and avatar photo are stored locally first.
+- When signed in, profile changes sync to the `profiles` table and avatar photos upload to the public `avatars` Storage bucket.
+- Profile sync uses last-updated-wins, so the newest edit across devices wins.
+- Signed-out users can still set a display name, bio, and initials avatar locally.
+- Avatar photos require sign-in because they are uploaded to Supabase Storage.

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,17 +7,22 @@ import 'package:virtus_app/data/database.dart' as db;
 import 'package:virtus_app/main.dart';
 import 'package:virtus_app/models/auth_user.dart';
 import 'package:virtus_app/models/exercise.dart';
+import 'package:virtus_app/models/user_profile.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/models/workout_set.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/repositories/drift_workout_repository.dart';
+import 'package:virtus_app/repositories/profile_repository.dart';
 import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
 import 'package:virtus_app/repositories/sync_repository.dart';
 import 'package:virtus_app/screens/history_grouping.dart';
+import 'package:virtus_app/services/image_picker_service.dart';
 import 'package:virtus_app/widgets/today_plan_card.dart';
 import 'fakes/fake_auth_repository.dart';
+import 'fakes/fake_image_picker_service.dart';
+import 'fakes/fake_profile_repository.dart';
 import 'fakes/fake_sync_repository.dart';
 
 void main() {
@@ -23,6 +30,8 @@ void main() {
     WidgetTester tester, {
     AuthRepository? authRepository,
     SyncRepository? syncRepository,
+    ProfileRepository? profileRepository,
+    ImagePickerService? imagePicker,
   }) async {
     final database = db.AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
@@ -35,6 +44,8 @@ void main() {
         routineRepository: DriftRoutineRepository(database),
         authRepository: authRepository ?? const UnconfiguredAuthRepository(),
         syncRepository: syncRepository ?? const NoopSyncRepository(),
+        profileRepository: profileRepository ?? const NoopProfileRepository(),
+        imagePicker: imagePicker ?? const NoopImagePickerService(),
       ),
     );
     await tester.pumpAndSettle();
@@ -952,6 +963,126 @@ void main() {
         'Cannot reach the server. Check your connection and Supabase config.',
         skipOffstage: false,
       ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('profile button opens the profile screen', (tester) async {
+    final profile = FakeProfileRepository();
+    await pumpApp(tester, profileRepository: profile);
+
+    final button = find.byKey(const Key('profile-button'));
+    expect(button, findsOneWidget);
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('profile-form')), findsOneWidget);
+    expect(find.byKey(const Key('profile-name-field')), findsOneWidget);
+    expect(find.byKey(const Key('profile-bio-field')), findsOneWidget);
+    expect(find.byKey(const Key('profile-save-button')), findsOneWidget);
+  });
+
+  testWidgets('profile screen shows saved values', (tester) async {
+    final profile = FakeProfileRepository(
+      profile: UserProfile(displayName: 'John Doe', bio: 'Powerlifter'),
+    );
+    await pumpApp(tester, profileRepository: profile);
+
+    await tester.tap(find.byKey(const Key('profile-button')));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<TextField>(find.byKey(const Key('profile-name-field'))).controller?.text,
+      'John Doe',
+    );
+    expect(
+      tester.widget<TextField>(find.byKey(const Key('profile-bio-field'))).controller?.text,
+      'Powerlifter',
+    );
+    expect(find.text('JD', skipOffstage: false), findsNWidgets(2));
+  });
+
+  testWidgets('profile save stores name and bio then returns home', (
+    tester,
+  ) async {
+    final profile = FakeProfileRepository();
+    await pumpApp(tester, profileRepository: profile);
+
+    await tester.tap(find.byKey(const Key('profile-button')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('profile-name-field')),
+      'Jane Roe',
+    );
+    await tester.enterText(
+      find.byKey(const Key('profile-bio-field')),
+      'Runs and lifts',
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('profile-save-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('profile-form')), findsNothing);
+    expect(profile.saveCount, 1);
+    expect(profile.lastSaved?.displayName, 'Jane Roe');
+    expect(profile.lastSaved?.bio, 'Runs and lifts');
+  });
+
+  testWidgets('profile avatar upload uses picked image when signed in', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository(
+      user: const AuthUser(id: 'user-1', email: 'profile@example.com'),
+    );
+    addTearDown(auth.dispose);
+    final profile = FakeProfileRepository();
+    final picker = FakeImagePickerService(
+      picked: PickedImage(
+        bytes: Uint8List.fromList([1, 2, 3]),
+        extension: 'png',
+      ),
+    );
+    await pumpApp(
+      tester,
+      authRepository: auth,
+      profileRepository: profile,
+      imagePicker: picker,
+    );
+
+    await tester.tap(find.byKey(const Key('profile-button')));
+    await tester.pumpAndSettle();
+
+    final pickButton = find.byKey(const Key('profile-pick-avatar-button'));
+    await tester.ensureVisible(pickButton);
+    await tester.pumpAndSettle();
+    await tester.tap(pickButton);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('profile-name-field')),
+      'Avatar User',
+    );
+    await tester.tap(find.byKey(const Key('profile-save-button')));
+    await tester.pumpAndSettle();
+
+    expect(profile.lastSaved?.avatarUrl, 'https://example.com/avatar.jpg');
+    expect(profile.lastSaved?.displayName, 'Avatar User');
+  });
+
+  testWidgets('profile shows local-only message when signed out', (
+    tester,
+  ) async {
+    final profile = FakeProfileRepository();
+    await pumpApp(tester, profileRepository: profile);
+
+    await tester.tap(find.byKey(const Key('profile-button')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Profile is saved on this device only', skipOffstage: false),
       findsOneWidget,
     );
   });
