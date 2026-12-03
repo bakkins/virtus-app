@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 import 'package:virtus_app/data/database.dart' as db;
 import 'package:virtus_app/models/exercise.dart';
+import 'package:virtus_app/models/visibility.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/models/workout_set.dart';
 import 'package:virtus_app/repositories/workout_repository.dart';
@@ -101,6 +102,21 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
+  Future<void> updateWorkoutSharing(
+    String id, {
+    required ContentVisibility visibility,
+    required bool showDetails,
+  }) async {
+    await (_db.update(_db.workouts)..where((w) => w.id.equals(id))).write(
+      db.WorkoutsCompanion(
+        visibility: Value(visibility.value),
+        showDetails: Value(showDetails),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  @override
   Future<void> deleteWorkout(String id) async {
     final now = DateTime.now();
     await (_db.update(_db.workouts)..where((w) => w.id.equals(id))).write(
@@ -124,6 +140,8 @@ class DriftWorkoutRepository implements WorkoutRepository {
             updatedAt: workout.updatedAt,
             deletedAt: Value(deletedAt),
             status: Value(status),
+            visibility: Value(workout.visibility.value),
+            showDetails: Value(workout.showDetails),
           ),
         );
 
@@ -232,6 +250,8 @@ class DriftWorkoutRepository implements WorkoutRepository {
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       deletedAt: row.deletedAt,
+      visibility: ContentVisibility.fromValue(row.visibility),
+      showDetails: row.showDetails,
       exercises: exercises,
     );
   }

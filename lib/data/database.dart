@@ -12,6 +12,8 @@ class Workouts extends Table {
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
   TextColumn get status => text().withDefault(const Constant('draft'))();
+  TextColumn get visibility => text().withDefault(const Constant('private'))();
+  BoolColumn get showDetails => boolean().withDefault(const Constant(true))();
   IntColumn get schemaVersion => integer().withDefault(const Constant(1))();
 
   @override
@@ -134,7 +136,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _open());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -153,6 +155,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.addColumn(exerciseTemplates, exerciseTemplates.prRepCount);
         await m.createTable(exercisePrs);
+      }
+      if (from < 5) {
+        await m.addColumn(workouts, workouts.visibility);
+        await m.addColumn(workouts, workouts.showDetails);
       }
     },
   );

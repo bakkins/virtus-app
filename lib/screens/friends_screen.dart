@@ -1,14 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:virtus_app/models/friendship.dart';
 import 'package:virtus_app/repositories/friends_repository.dart';
+import 'package:virtus_app/repositories/profile_content_repository.dart';
+import 'package:virtus_app/screens/member_profile_screen.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
 import 'package:virtus_app/widgets/common/app_card.dart';
 import 'package:virtus_app/widgets/common/section_title.dart';
 
 class FriendsScreen extends StatefulWidget {
-  const FriendsScreen({super.key, required this.repository});
+  const FriendsScreen({
+    super.key,
+    required this.repository,
+    this.profileContentRepository = const NoopProfileContentRepository(),
+  });
 
   final FriendsRepository repository;
+  final ProfileContentRepository profileContentRepository;
 
   @override
   State<FriendsScreen> createState() => _FriendsScreenState();
@@ -192,13 +199,19 @@ class _FriendsScreenState extends State<FriendsScreen> {
                   ],
                   if (outgoing.isNotEmpty) ...[
                     SizedBox(height: tokens.spacing.md),
-                    const SectionTitle('Sent', style: SectionTitleStyle.compact),
+                    const SectionTitle(
+                      'Sent',
+                      style: SectionTitleStyle.compact,
+                    ),
                     SizedBox(height: tokens.spacing.sm),
                     for (final user in outgoing)
                       _requestTile(user, incoming: false),
                   ],
                   SizedBox(height: tokens.spacing.md),
-                  const SectionTitle('Friends', style: SectionTitleStyle.compact),
+                  const SectionTitle(
+                    'Friends',
+                    style: SectionTitleStyle.compact,
+                  ),
                   SizedBox(height: tokens.spacing.sm),
                   if (_friends.isEmpty)
                     const Text('No friends yet')
@@ -287,9 +300,8 @@ class _FriendsScreenState extends State<FriendsScreen> {
                 onPressed: _busy
                     ? null
                     : () => _run(
-                        () => widget.repository.cancelRequest(
-                          user.friendshipId!,
-                        ),
+                        () =>
+                            widget.repository.cancelRequest(user.friendshipId!),
                         'Request cancelled',
                       ),
                 child: const Text('Cancel'),
@@ -306,6 +318,15 @@ class _FriendsScreenState extends State<FriendsScreen> {
         leading: _Avatar(user: friend),
         title: Text(friend.handle),
         subtitle: Text(friend.displayName),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => MemberProfileScreen(
+              userId: friend.id,
+              repository: widget.profileContentRepository,
+              fallbackName: friend.displayName,
+            ),
+          ),
+        ),
         trailing: IconButton(
           key: ValueKey('friend-remove-${friend.friendshipId}'),
           icon: const Icon(Icons.person_remove_outlined),

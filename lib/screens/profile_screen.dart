@@ -7,6 +7,7 @@ import 'package:virtus_app/models/user_profile.dart';
 import 'package:virtus_app/models/visibility.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/repositories/friends_repository.dart';
+import 'package:virtus_app/repositories/profile_content_repository.dart';
 import 'package:virtus_app/repositories/profile_repository.dart';
 import 'package:virtus_app/screens/friends_screen.dart';
 import 'package:virtus_app/services/image_picker_service.dart';
@@ -21,12 +22,14 @@ class ProfileScreen extends StatefulWidget {
     required this.authRepository,
     required this.imagePicker,
     this.friendsRepository = const NoopFriendsRepository(),
+    this.profileContentRepository = const NoopProfileContentRepository(),
   });
 
   final ProfileRepository profileRepository;
   final AuthRepository authRepository;
   final ImagePickerService imagePicker;
   final FriendsRepository friendsRepository;
+  final ProfileContentRepository profileContentRepository;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -55,9 +58,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     _user = widget.authRepository.currentUser;
-    _authSubscription = widget.authRepository.authStateChanges().listen((
-      user,
-    ) {
+    _authSubscription = widget.authRepository.authStateChanges().listen((user) {
       if (!mounted) return;
       setState(() => _user = user);
       if (user != null) _syncFromRemote();
@@ -164,7 +165,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _openFriends() async {
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => FriendsScreen(repository: widget.friendsRepository),
+        builder: (_) => FriendsScreen(
+          repository: widget.friendsRepository,
+          profileContentRepository: widget.profileContentRepository,
+        ),
       ),
     );
   }
@@ -303,8 +307,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         value: _discoverable,
                         onChanged: !_canPublish || _busy
                             ? null
-                            : (value) =>
-                                  setState(() => _discoverable = value),
+                            : (value) => setState(() => _discoverable = value),
                       ),
                       SizedBox(height: tokens.spacing.sm),
                       _VisibilityPicker(
@@ -313,8 +316,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         value: _prsVisibility,
                         onChanged: !_canPublish || _busy
                             ? null
-                            : (value) =>
-                                  setState(() => _prsVisibility = value),
+                            : (value) => setState(() => _prsVisibility = value),
                       ),
                       SizedBox(height: tokens.spacing.md),
                       _VisibilityPicker(

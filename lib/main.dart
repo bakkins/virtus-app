@@ -6,6 +6,7 @@ import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/repositories/drift_workout_repository.dart';
 import 'package:virtus_app/repositories/friends_repository.dart';
+import 'package:virtus_app/repositories/profile_content_repository.dart';
 import 'package:virtus_app/repositories/profile_repository.dart';
 import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
@@ -53,6 +54,10 @@ void main() async {
   final FriendsRepository friendsRepository = config.hasSupabaseConfig
       ? SupabaseFriendsRepository()
       : const NoopFriendsRepository();
+  final ProfileContentRepository profileContentRepository =
+      config.hasSupabaseConfig
+      ? SupabaseProfileContentRepository()
+      : const NoopProfileContentRepository();
   final ImagePickerService imagePicker = DeviceImagePickerService();
 
   final workout = await repository.loadCurrent();
@@ -67,6 +72,7 @@ void main() async {
       syncRepository: syncRepository,
       profileRepository: profileRepository,
       friendsRepository: friendsRepository,
+      profileContentRepository: profileContentRepository,
       imagePicker: imagePicker,
       initialWorkout: workout,
     ),
@@ -84,6 +90,7 @@ class MainApp extends StatefulWidget {
     this.syncRepository = const NoopSyncRepository(),
     this.profileRepository = const NoopProfileRepository(),
     this.friendsRepository = const NoopFriendsRepository(),
+    this.profileContentRepository = const NoopProfileContentRepository(),
     this.imagePicker = const NoopImagePickerService(),
     this.initialWorkout,
   });
@@ -96,6 +103,7 @@ class MainApp extends StatefulWidget {
   final SyncRepository syncRepository;
   final ProfileRepository profileRepository;
   final FriendsRepository friendsRepository;
+  final ProfileContentRepository profileContentRepository;
   final ImagePickerService imagePicker;
   final Workout? initialWorkout;
 
@@ -136,6 +144,7 @@ class _MainAppState extends State<MainApp> {
         syncRepository: widget.syncRepository,
         profileRepository: widget.profileRepository,
         friendsRepository: widget.friendsRepository,
+        profileContentRepository: widget.profileContentRepository,
         imagePicker: widget.imagePicker,
         initialWorkout: widget.initialWorkout,
         themeMode: _themeMode,

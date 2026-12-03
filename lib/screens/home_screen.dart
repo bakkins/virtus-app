@@ -4,6 +4,7 @@ import 'package:virtus_app/models/user_profile.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/repositories/friends_repository.dart';
+import 'package:virtus_app/repositories/profile_content_repository.dart';
 import 'package:virtus_app/repositories/profile_repository.dart';
 import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
@@ -34,6 +35,7 @@ class HomeScreen extends StatefulWidget {
     this.syncRepository = const NoopSyncRepository(),
     this.profileRepository = const NoopProfileRepository(),
     this.friendsRepository = const NoopFriendsRepository(),
+    this.profileContentRepository = const NoopProfileContentRepository(),
     this.imagePicker = const NoopImagePickerService(),
     required this.themeMode,
     required this.onThemeModeChanged,
@@ -48,6 +50,7 @@ class HomeScreen extends StatefulWidget {
   final SyncRepository syncRepository;
   final ProfileRepository profileRepository;
   final FriendsRepository friendsRepository;
+  final ProfileContentRepository profileContentRepository;
   final ImagePickerService imagePicker;
   final ThemeMode themeMode;
   final Future<void> Function(ThemeMode) onThemeModeChanged;
@@ -136,6 +139,7 @@ class _HomeScreenState extends State<HomeScreen> {
           profileRepository: widget.profileRepository,
           authRepository: widget.authRepository,
           friendsRepository: widget.friendsRepository,
+          profileContentRepository: widget.profileContentRepository,
           imagePicker: widget.imagePicker,
         ),
       ),

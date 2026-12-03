@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:virtus_app/models/exercise.dart';
+import 'package:virtus_app/models/visibility.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/models/workout_set.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
@@ -38,10 +39,7 @@ class SupabaseSyncRepository implements SyncRepository {
       for (final workout in localWorkouts) workout.id: workout,
     };
 
-    final rows = await _client
-        .from('workouts')
-        .select()
-        .eq('user_id', user.id);
+    final rows = await _client.from('workouts').select().eq('user_id', user.id);
     final remoteById = <String, Map<String, dynamic>>{};
     for (final row in rows) {
       final map = Map<String, dynamic>.from(row as Map);
@@ -69,6 +67,8 @@ class SupabaseSyncRepository implements SyncRepository {
       pulled++;
     }
 
+    await _syncPersonalRecords(user.id);
+
     final syncedAt = DateTime.now().toUtc();
     await _settings.saveLastSyncAt(syncedAt);
     return SyncResult(pushed: pushed, pulled: pulled, syncedAt: syncedAt);
@@ -81,7 +81,11 @@ class SupabaseSyncRepository implements SyncRepository {
       'name': workout.name,
       'date': workout.date.toUtc().toIso8601String(),
       'status': 'completed',
-      'visibility': 'private',
+      'visibility': workout.visibility.value,
+      'show_details': workout.showDetails,
+      'exercise_count': workout.exercises.length,
+      'set_count': workout.totalSets,
+      'total_volume': workout.totalVolume,
       'created_at': workout.createdAt.toUtc().toIso8601String(),
       'updated_at': workout.updatedAt.toUtc().toIso8601String(),
       'deleted_at': workout.deletedAt?.toUtc().toIso8601String(),
@@ -172,9 +176,68 @@ class SupabaseSyncRepository implements SyncRepository {
       createdAt: _parseDate(row['created_at']) ?? DateTime.now().toUtc(),
       updatedAt: _parseDate(row['updated_at']) ?? DateTime.now().toUtc(),
       deletedAt: _parseDate(row['deleted_at']),
+      visibility: ContentVisibility.fromValue(row['visibility']),
+      showDetails: row['show_details'] as bool? ?? true,
       exercises: exercises,
     );
   }
+
+  Future<void> _syncPersonalRecords(String userId) async {
+    final records = await _statistics.personalRecords();
+    final now = DateTime.now().toUtc().toIso8601String();
+    final rows = [
+      for (final record in records) _personalRecordRow(userId, record, now),
+    ];
+    final keep = rows.map((row) => row['normalized_name']).toSet();
+
+    final existing = await _client
+        .from('profile_personal_records')
+        .select('normalized_name')
+        .eq('user_id', userId);
+    final stale = existing
+        .map(
+          (row) =>
+              (Map<String, dynamic>.from(row as Map))['normalized_name']
+                  as String,
+        )
+        .where((name) => !keep.contains(name))
+        .toList();
+
+    if (stale.isNotEmpty) {
+      await _client
+          .from('profile_personal_records')
+          .delete()
+          .eq('user_id', userId)
+          .inFilter('normalized_name', stale);
+    }
+    if (rows.isNotEmpty) {
+      await _client
+          .from('profile_personal_records')
+          .upsert(rows, onConflict: 'user_id,normalized_name');
+    }
+  }
+
+  Map<String, Object?> _personalRecordRow(
+    String userId,
+    PersonalRecord record,
+    String updatedAt,
+  ) => {
+    'user_id': userId,
+    'normalized_name': record.exerciseName.trim().toLowerCase(),
+    'exercise_name': record.exerciseName,
+    'set_count': record.setCount,
+    'best_weight': record.bestWeight.weight,
+    'best_weight_reps': record.bestWeight.reps,
+    'best_e1rm': record.bestEstimatedOneRm.estimatedOneRm,
+    'best_e1rm_weight': record.bestEstimatedOneRm.weight,
+    'best_e1rm_reps': record.bestEstimatedOneRm.reps,
+    'best_volume': record.bestVolume.volume,
+    'best_volume_weight': record.bestVolume.weight,
+    'best_volume_reps': record.bestVolume.reps,
+    'best_reps': record.bestReps.reps,
+    'best_reps_weight': record.bestReps.weight,
+    'updated_at': updatedAt,
+  };
 
   bool _isLocalNewer(DateTime localUpdatedAt, Map<String, dynamic> remote) {
     final remoteUpdatedAt = _parseDate(remote['updated_at']);

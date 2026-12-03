@@ -1,5 +1,6 @@
 import 'package:uuid/uuid.dart';
 import 'package:virtus_app/models/exercise.dart';
+import 'package:virtus_app/models/visibility.dart';
 
 class Workout {
   static const int schemaVersion = 1;
@@ -10,6 +11,8 @@ class Workout {
   DateTime createdAt;
   DateTime updatedAt;
   DateTime? deletedAt;
+  ContentVisibility visibility;
+  bool showDetails;
   List<Exercise> exercises;
 
   Workout({
@@ -19,18 +22,24 @@ class Workout {
     DateTime? createdAt,
     DateTime? updatedAt,
     this.deletedAt,
+    this.visibility = ContentVisibility.private,
+    this.showDetails = true,
     required this.exercises,
   }) : id = id ?? const Uuid().v4(),
        createdAt = createdAt ?? DateTime.now(),
        updatedAt = updatedAt ?? DateTime.now();
 
   int get totalSets =>
-    exercises.fold(0, (sum, exercise) => sum + exercise.sets.length);
+      exercises.fold(0, (sum, exercise) => sum + exercise.sets.length);
 
   double get totalVolume => exercises.fold(
     0.0,
-    (sum, exercise) => sum +
-        exercise.sets.fold(0.0, (setSum, set) => setSum + set.weight * set.reps),
+    (sum, exercise) =>
+        sum +
+        exercise.sets.fold(
+          0.0,
+          (setSum, set) => setSum + set.weight * set.reps,
+        ),
   );
 
   Map<String, dynamic> toJson() => {
@@ -41,6 +50,8 @@ class Workout {
     'createdAt': createdAt.toIso8601String(),
     'updatedAt': updatedAt.toIso8601String(),
     'deletedAt': deletedAt?.toIso8601String(),
+    'visibility': visibility.value,
+    'showDetails': showDetails,
     'exercises': exercises.map((e) => e.toJson()).toList(),
   };
 
@@ -51,6 +62,8 @@ class Workout {
     createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
     updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
     deletedAt: DateTime.tryParse(json['deletedAt'] as String? ?? ''),
+    visibility: ContentVisibility.fromValue(json['visibility']),
+    showDetails: json['showDetails'] as bool? ?? true,
     exercises: (json['exercises'] as List<dynamic>)
         .map((e) => Exercise.fromJson(e as Map<String, dynamic>))
         .toList(),

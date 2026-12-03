@@ -78,6 +78,33 @@ class $WorkoutsTable extends Workouts with TableInfo<$WorkoutsTable, Workout> {
     requiredDuringInsert: false,
     defaultValue: const Constant('draft'),
   );
+  static const VerificationMeta _visibilityMeta = const VerificationMeta(
+    'visibility',
+  );
+  @override
+  late final GeneratedColumn<String> visibility = GeneratedColumn<String>(
+    'visibility',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('private'),
+  );
+  static const VerificationMeta _showDetailsMeta = const VerificationMeta(
+    'showDetails',
+  );
+  @override
+  late final GeneratedColumn<bool> showDetails = GeneratedColumn<bool>(
+    'show_details',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("show_details" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   static const VerificationMeta _schemaVersionMeta = const VerificationMeta(
     'schemaVersion',
   );
@@ -99,6 +126,8 @@ class $WorkoutsTable extends Workouts with TableInfo<$WorkoutsTable, Workout> {
     updatedAt,
     deletedAt,
     status,
+    visibility,
+    showDetails,
     schemaVersion,
   ];
   @override
@@ -162,6 +191,21 @@ class $WorkoutsTable extends Workouts with TableInfo<$WorkoutsTable, Workout> {
         status.isAcceptableOrUnknown(data['status']!, _statusMeta),
       );
     }
+    if (data.containsKey('visibility')) {
+      context.handle(
+        _visibilityMeta,
+        visibility.isAcceptableOrUnknown(data['visibility']!, _visibilityMeta),
+      );
+    }
+    if (data.containsKey('show_details')) {
+      context.handle(
+        _showDetailsMeta,
+        showDetails.isAcceptableOrUnknown(
+          data['show_details']!,
+          _showDetailsMeta,
+        ),
+      );
+    }
     if (data.containsKey('schema_version')) {
       context.handle(
         _schemaVersionMeta,
@@ -208,6 +252,14 @@ class $WorkoutsTable extends Workouts with TableInfo<$WorkoutsTable, Workout> {
         DriftSqlType.string,
         data['${effectivePrefix}status'],
       )!,
+      visibility: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}visibility'],
+      )!,
+      showDetails: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}show_details'],
+      )!,
       schemaVersion: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}schema_version'],
@@ -229,6 +281,8 @@ class Workout extends DataClass implements Insertable<Workout> {
   final DateTime updatedAt;
   final DateTime? deletedAt;
   final String status;
+  final String visibility;
+  final bool showDetails;
   final int schemaVersion;
   const Workout({
     required this.id,
@@ -238,6 +292,8 @@ class Workout extends DataClass implements Insertable<Workout> {
     required this.updatedAt,
     this.deletedAt,
     required this.status,
+    required this.visibility,
+    required this.showDetails,
     required this.schemaVersion,
   });
   @override
@@ -252,6 +308,8 @@ class Workout extends DataClass implements Insertable<Workout> {
       map['deleted_at'] = Variable<DateTime>(deletedAt);
     }
     map['status'] = Variable<String>(status);
+    map['visibility'] = Variable<String>(visibility);
+    map['show_details'] = Variable<bool>(showDetails);
     map['schema_version'] = Variable<int>(schemaVersion);
     return map;
   }
@@ -267,6 +325,8 @@ class Workout extends DataClass implements Insertable<Workout> {
           ? const Value.absent()
           : Value(deletedAt),
       status: Value(status),
+      visibility: Value(visibility),
+      showDetails: Value(showDetails),
       schemaVersion: Value(schemaVersion),
     );
   }
@@ -284,6 +344,8 @@ class Workout extends DataClass implements Insertable<Workout> {
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
       status: serializer.fromJson<String>(json['status']),
+      visibility: serializer.fromJson<String>(json['visibility']),
+      showDetails: serializer.fromJson<bool>(json['showDetails']),
       schemaVersion: serializer.fromJson<int>(json['schemaVersion']),
     );
   }
@@ -298,6 +360,8 @@ class Workout extends DataClass implements Insertable<Workout> {
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
       'status': serializer.toJson<String>(status),
+      'visibility': serializer.toJson<String>(visibility),
+      'showDetails': serializer.toJson<bool>(showDetails),
       'schemaVersion': serializer.toJson<int>(schemaVersion),
     };
   }
@@ -310,6 +374,8 @@ class Workout extends DataClass implements Insertable<Workout> {
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
     String? status,
+    String? visibility,
+    bool? showDetails,
     int? schemaVersion,
   }) => Workout(
     id: id ?? this.id,
@@ -319,6 +385,8 @@ class Workout extends DataClass implements Insertable<Workout> {
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
     status: status ?? this.status,
+    visibility: visibility ?? this.visibility,
+    showDetails: showDetails ?? this.showDetails,
     schemaVersion: schemaVersion ?? this.schemaVersion,
   );
   Workout copyWithCompanion(WorkoutsCompanion data) {
@@ -330,6 +398,12 @@ class Workout extends DataClass implements Insertable<Workout> {
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
       status: data.status.present ? data.status.value : this.status,
+      visibility: data.visibility.present
+          ? data.visibility.value
+          : this.visibility,
+      showDetails: data.showDetails.present
+          ? data.showDetails.value
+          : this.showDetails,
       schemaVersion: data.schemaVersion.present
           ? data.schemaVersion.value
           : this.schemaVersion,
@@ -346,6 +420,8 @@ class Workout extends DataClass implements Insertable<Workout> {
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
           ..write('status: $status, ')
+          ..write('visibility: $visibility, ')
+          ..write('showDetails: $showDetails, ')
           ..write('schemaVersion: $schemaVersion')
           ..write(')'))
         .toString();
@@ -360,6 +436,8 @@ class Workout extends DataClass implements Insertable<Workout> {
     updatedAt,
     deletedAt,
     status,
+    visibility,
+    showDetails,
     schemaVersion,
   );
   @override
@@ -373,6 +451,8 @@ class Workout extends DataClass implements Insertable<Workout> {
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt &&
           other.status == this.status &&
+          other.visibility == this.visibility &&
+          other.showDetails == this.showDetails &&
           other.schemaVersion == this.schemaVersion);
 }
 
@@ -384,6 +464,8 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
   final Value<String> status;
+  final Value<String> visibility;
+  final Value<bool> showDetails;
   final Value<int> schemaVersion;
   final Value<int> rowid;
   const WorkoutsCompanion({
@@ -394,6 +476,8 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
     this.status = const Value.absent(),
+    this.visibility = const Value.absent(),
+    this.showDetails = const Value.absent(),
     this.schemaVersion = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -405,6 +489,8 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
     required DateTime updatedAt,
     this.deletedAt = const Value.absent(),
     this.status = const Value.absent(),
+    this.visibility = const Value.absent(),
+    this.showDetails = const Value.absent(),
     this.schemaVersion = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -420,6 +506,8 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
     Expression<String>? status,
+    Expression<String>? visibility,
+    Expression<bool>? showDetails,
     Expression<int>? schemaVersion,
     Expression<int>? rowid,
   }) {
@@ -431,6 +519,8 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
       if (status != null) 'status': status,
+      if (visibility != null) 'visibility': visibility,
+      if (showDetails != null) 'show_details': showDetails,
       if (schemaVersion != null) 'schema_version': schemaVersion,
       if (rowid != null) 'rowid': rowid,
     });
@@ -444,6 +534,8 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
     Value<String>? status,
+    Value<String>? visibility,
+    Value<bool>? showDetails,
     Value<int>? schemaVersion,
     Value<int>? rowid,
   }) {
@@ -455,6 +547,8 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
       status: status ?? this.status,
+      visibility: visibility ?? this.visibility,
+      showDetails: showDetails ?? this.showDetails,
       schemaVersion: schemaVersion ?? this.schemaVersion,
       rowid: rowid ?? this.rowid,
     );
@@ -484,6 +578,12 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
     if (status.present) {
       map['status'] = Variable<String>(status.value);
     }
+    if (visibility.present) {
+      map['visibility'] = Variable<String>(visibility.value);
+    }
+    if (showDetails.present) {
+      map['show_details'] = Variable<bool>(showDetails.value);
+    }
     if (schemaVersion.present) {
       map['schema_version'] = Variable<int>(schemaVersion.value);
     }
@@ -503,6 +603,8 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
           ..write('status: $status, ')
+          ..write('visibility: $visibility, ')
+          ..write('showDetails: $showDetails, ')
           ..write('schemaVersion: $schemaVersion, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -3271,6 +3373,8 @@ typedef $$WorkoutsTableCreateCompanionBuilder =
       required DateTime updatedAt,
       Value<DateTime?> deletedAt,
       Value<String> status,
+      Value<String> visibility,
+      Value<bool> showDetails,
       Value<int> schemaVersion,
       Value<int> rowid,
     });
@@ -3283,6 +3387,8 @@ typedef $$WorkoutsTableUpdateCompanionBuilder =
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
       Value<String> status,
+      Value<String> visibility,
+      Value<bool> showDetails,
       Value<int> schemaVersion,
       Value<int> rowid,
     });
@@ -3351,6 +3457,16 @@ class $$WorkoutsTableFilterComposer
 
   ColumnFilters<String> get status => $composableBuilder(
     column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get showDetails => $composableBuilder(
+    column: $table.showDetails,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3429,6 +3545,16 @@ class $$WorkoutsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get showDetails => $composableBuilder(
+    column: $table.showDetails,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get schemaVersion => $composableBuilder(
     column: $table.schemaVersion,
     builder: (column) => ColumnOrderings(column),
@@ -3464,6 +3590,16 @@ class $$WorkoutsTableAnnotationComposer
 
   GeneratedColumn<String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get showDetails => $composableBuilder(
+    column: $table.showDetails,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<int> get schemaVersion => $composableBuilder(
     column: $table.schemaVersion,
@@ -3531,6 +3667,8 @@ class $$WorkoutsTableTableManager
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<String> status = const Value.absent(),
+                Value<String> visibility = const Value.absent(),
+                Value<bool> showDetails = const Value.absent(),
                 Value<int> schemaVersion = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorkoutsCompanion(
@@ -3541,6 +3679,8 @@ class $$WorkoutsTableTableManager
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
                 status: status,
+                visibility: visibility,
+                showDetails: showDetails,
                 schemaVersion: schemaVersion,
                 rowid: rowid,
               ),
@@ -3553,6 +3693,8 @@ class $$WorkoutsTableTableManager
                 required DateTime updatedAt,
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<String> status = const Value.absent(),
+                Value<String> visibility = const Value.absent(),
+                Value<bool> showDetails = const Value.absent(),
                 Value<int> schemaVersion = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorkoutsCompanion.insert(
@@ -3563,6 +3705,8 @@ class $$WorkoutsTableTableManager
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
                 status: status,
+                visibility: visibility,
+                showDetails: showDetails,
                 schemaVersion: schemaVersion,
                 rowid: rowid,
               ),

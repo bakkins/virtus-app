@@ -1,3 +1,4 @@
+import 'package:virtus_app/models/visibility.dart';
 import 'package:virtus_app/models/workout.dart';
 
 abstract class WorkoutRepository {
@@ -7,5 +8,10 @@ abstract class WorkoutRepository {
   Future<List<Workout>> loadHistory();
   Future<List<Workout>> loadCompletedForSync();
   Future<void> replaceSyncedWorkout(Workout workout);
+  Future<void> updateWorkoutSharing(
+    String id, {
+    required ContentVisibility visibility,
+    required bool showDetails,
+  });
   Future<void> deleteWorkout(String id);
 }
