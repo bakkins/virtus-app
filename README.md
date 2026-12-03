@@ -14,7 +14,7 @@ The app runs fully offline when Supabase is not configured. To enable Account/Au
    supabase migration up
    supabase status
    ```
-   `supabase migration up` creates the workout sync/profile tables, the avatar storage bucket, and RLS policies. Run it once after starting a fresh local stack.
+   `supabase migration up` creates the workout sync/profile tables, the avatar storage bucket, friendships, shared profile records, and RLS policies. Run it once after starting a fresh local stack.
 4. Copy `dart_defines.example.json` to a local file such as `dart_defines.local.json` and replace the anon key with the local anon key from `supabase status`. The local file is gitignored.
 5. Run the app with:
    ```powershell
@@ -53,3 +53,17 @@ Tap the avatar button in the top bar to edit your profile.
 - Profile sync uses last-updated-wins, so the newest edit across devices wins.
 - Signed-out users can still set a display name, bio, and initials avatar locally.
 - Avatar photos require sign-in because they are uploaded to Supabase Storage.
+
+### Usernames, friends, and sharing
+
+Social features need Supabase plus a signed-in account. Without either, the app stays local-only.
+
+- A username is 3-20 letters, numbers, or underscores, starts with a letter, and is unique ignoring case (`Lauris` and `lauris` are the same name).
+- Signed-in users can search by username or display name and send friend requests. Friendships are mutual: a request must be accepted before either person sees friend-only content.
+- Personal records and recent workouts each have their own visibility: **Private** (default), **Friends**, or **Everyone**.
+- Recent workouts show a summary (date, exercise/set counts, volume). Exercise details are a separate switch per workout, so a friend can see that you trained without seeing every set.
+- Use the share icon on a workout's history detail screen to change its visibility or hide details.
+- Turning off **Discoverable** keeps your profile out of search results.
+- Verify the flow with two local Supabase accounts: sign in as A, send a request to B, accept it as B, then open B's profile from A's friends list.
+
+Workout details are protected by RLS as well as the UI. A workout appears on a profile only when both the profile section visibility and the workout's own visibility allow it, and exercise rows are only readable when **Show exercise details** is enabled.

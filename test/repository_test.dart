@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:virtus_app/data/database.dart' as db;
 import 'package:virtus_app/models/exercise.dart';
 import 'package:virtus_app/models/routine.dart';
+import 'package:virtus_app/models/visibility.dart';
 import 'package:virtus_app/models/weekly_goals.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/models/workout_set.dart';
@@ -83,6 +84,79 @@ void main() {
     expect(await repository.loadHistory(), isEmpty);
   });
 
+  test('workout sharing settings persist and can be updated', () async {
+    final workout = Workout(
+      name: 'Shared day',
+      date: DateTime(2026, 11, 21),
+      visibility: ContentVisibility.friends,
+      showDetails: false,
+      exercises: [
+        Exercise(
+          name: 'Squat',
+          sets: [WorkoutSet(weight: 100, reps: 5, rir: 2)],
+        ),
+      ],
+    );
+
+    await repository.saveWorkout(workout);
+    var loaded = (await repository.loadHistory()).single;
+    expect(loaded.visibility, ContentVisibility.friends);
+    expect(loaded.showDetails, isFalse);
+
+    await repository.updateWorkoutSharing(
+      workout.id,
+      visibility: ContentVisibility.everyone,
+      showDetails: true,
+    );
+
+    loaded = (await repository.loadHistory()).single;
+    expect(loaded.visibility, ContentVisibility.everyone);
+    expect(loaded.showDetails, isTrue);
+  });
+
+  test('visibility rules allow owner friends and everyone', () {
+    expect(
+      visibilityAllows(
+        visibility: ContentVisibility.private,
+        isOwner: true,
+        isFriend: false,
+      ),
+      isTrue,
+    );
+    expect(
+      visibilityAllows(
+        visibility: ContentVisibility.private,
+        isOwner: false,
+        isFriend: true,
+      ),
+      isFalse,
+    );
+    expect(
+      visibilityAllows(
+        visibility: ContentVisibility.friends,
+        isOwner: false,
+        isFriend: true,
+      ),
+      isTrue,
+    );
+    expect(
+      visibilityAllows(
+        visibility: ContentVisibility.friends,
+        isOwner: false,
+        isFriend: false,
+      ),
+      isFalse,
+    );
+    expect(
+      visibilityAllows(
+        visibility: ContentVisibility.everyone,
+        isOwner: false,
+        isFriend: false,
+      ),
+      isTrue,
+    );
+  });
+
   test('saving creates a reusable exercise template and stats', () async {
     await repository.saveWorkout(sampleWorkout());
 
@@ -99,37 +173,40 @@ void main() {
     expect(weekly.single.volume, 60 * 8 + 60 * 7);
   });
 
-  test('last session returns the newest completed sets for an exercise', () async {
-    await repository.saveWorkout(sampleWorkout());
-    await repository.saveWorkout(
-      Workout(
-        name: 'Push day again',
-        date: DateTime(2026, 11, 22),
-        exercises: [
-          Exercise(
-            name: 'Bench Press',
-            sets: [
-              WorkoutSet(weight: 70, reps: 6, rir: 1),
-              WorkoutSet(weight: 65, reps: 7, rir: 2),
-            ],
-          ),
-        ],
-      ),
-    );
+  test(
+    'last session returns the newest completed sets for an exercise',
+    () async {
+      await repository.saveWorkout(sampleWorkout());
+      await repository.saveWorkout(
+        Workout(
+          name: 'Push day again',
+          date: DateTime(2026, 11, 22),
+          exercises: [
+            Exercise(
+              name: 'Bench Press',
+              sets: [
+                WorkoutSet(weight: 70, reps: 6, rir: 1),
+                WorkoutSet(weight: 65, reps: 7, rir: 2),
+              ],
+            ),
+          ],
+        ),
+      );
 
-    final template = (await stats.savedExercises()).single;
-    final last = await stats.lastSessionForExercise(template.id);
+      final template = (await stats.savedExercises()).single;
+      final last = await stats.lastSessionForExercise(template.id);
 
-    expect(last, isNotNull);
-    expect(last!.workoutName, 'Push day again');
-    expect(last.date, DateTime(2026, 11, 22));
-    expect(last.sets, hasLength(2));
-    expect(last.sets.first.weight, 70);
-    expect(last.sets.first.reps, 6);
-    expect(last.sets.first.rir, 1);
-    expect(last.sets.last.weight, 65);
-    expect(last.sets.last.reps, 7);
-  });
+      expect(last, isNotNull);
+      expect(last!.workoutName, 'Push day again');
+      expect(last.date, DateTime(2026, 11, 22));
+      expect(last.sets, hasLength(2));
+      expect(last.sets.first.weight, 70);
+      expect(last.sets.first.reps, 6);
+      expect(last.sets.first.rir, 1);
+      expect(last.sets.last.weight, 65);
+      expect(last.sets.last.reps, 7);
+    },
+  );
 
   test('deleted workouts are skipped by last-session lookup', () async {
     await repository.saveWorkout(sampleWorkout());
@@ -360,10 +437,7 @@ void main() {
     await database
         .into(database.appSettings)
         .insert(
-          db.AppSettingsCompanion.insert(
-            key: 'theme_mode',
-            value: 'neon',
-          ),
+          db.AppSettingsCompanion.insert(key: 'theme_mode', value: 'neon'),
         );
 
     expect(await settings.loadThemeMode(), ThemeMode.system);
@@ -440,32 +514,35 @@ void main() {
     expect(await repository.loadHistory(), isEmpty);
   });
 
-  test('replacing a synced workout overwrites the local workout tree', () async {
-    final original = sampleWorkout();
-    await repository.saveWorkout(original);
+  test(
+    'replacing a synced workout overwrites the local workout tree',
+    () async {
+      final original = sampleWorkout();
+      await repository.saveWorkout(original);
 
-    final incoming = Workout(
-      id: original.id,
-      name: 'Synced push day',
-      date: DateTime(2026, 12, 1, 9),
-      createdAt: original.createdAt,
-      updatedAt: DateTime(2026, 12, 1, 10),
-      exercises: [
-        Exercise(
-          name: 'Squat',
-          sets: [WorkoutSet(weight: 100, reps: 5, rir: 1)],
-        ),
-      ],
-    );
+      final incoming = Workout(
+        id: original.id,
+        name: 'Synced push day',
+        date: DateTime(2026, 12, 1, 9),
+        createdAt: original.createdAt,
+        updatedAt: DateTime(2026, 12, 1, 10),
+        exercises: [
+          Exercise(
+            name: 'Squat',
+            sets: [WorkoutSet(weight: 100, reps: 5, rir: 1)],
+          ),
+        ],
+      );
 
-    await repository.replaceSyncedWorkout(incoming);
+      await repository.replaceSyncedWorkout(incoming);
 
-    final history = await repository.loadHistory();
-    expect(history, hasLength(1));
-    expect(history.single.name, 'Synced push day');
-    expect(history.single.exercises.single.name, 'Squat');
-    expect(history.single.exercises.single.sets.single.weight, 100);
-  });
+      final history = await repository.loadHistory();
+      expect(history, hasLength(1));
+      expect(history.single.name, 'Synced push day');
+      expect(history.single.exercises.single.name, 'Squat');
+      expect(history.single.exercises.single.sets.single.weight, 100);
+    },
+  );
 
   test('last sync timestamp persists', () async {
     expect(await settings.loadLastSyncAt(), isNull);

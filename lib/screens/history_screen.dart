@@ -141,7 +141,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           color: Theme.of(context).colorScheme.onErrorContainer,
         ),
       ),
-      child: _HistoryTile(workout: workout),
+      child: _HistoryTile(workout: workout, repository: widget.repository),
     );
   }
 
@@ -218,8 +218,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
 class _HistoryTile extends StatelessWidget {
   final Workout workout;
+  final WorkoutRepository repository;
 
-  const _HistoryTile({required this.workout});
+  const _HistoryTile({required this.workout, required this.repository});
 
   String _volumeText(double value) =>
       value % 1 == 0 ? value.toInt().toString() : value.toStringAsFixed(1);
@@ -245,7 +246,8 @@ class _HistoryTile extends StatelessWidget {
         trailing: const Icon(Icons.chevron_right),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => HistoryDetailScreen(workout: workout),
+            builder: (_) =>
+                HistoryDetailScreen(workout: workout, repository: repository),
           ),
         ),
       ),
