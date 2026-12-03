@@ -7,11 +7,14 @@ import 'package:virtus_app/data/database.dart' as db;
 import 'package:virtus_app/main.dart';
 import 'package:virtus_app/models/auth_user.dart';
 import 'package:virtus_app/models/exercise.dart';
+import 'package:virtus_app/models/friendship.dart';
 import 'package:virtus_app/models/user_profile.dart';
+import 'package:virtus_app/models/visibility.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/models/workout_set.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/repositories/drift_workout_repository.dart';
+import 'package:virtus_app/repositories/friends_repository.dart';
 import 'package:virtus_app/repositories/profile_repository.dart';
 import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
@@ -21,6 +24,7 @@ import 'package:virtus_app/screens/history_grouping.dart';
 import 'package:virtus_app/services/image_picker_service.dart';
 import 'package:virtus_app/widgets/today_plan_card.dart';
 import 'fakes/fake_auth_repository.dart';
+import 'fakes/fake_friends_repository.dart';
 import 'fakes/fake_image_picker_service.dart';
 import 'fakes/fake_profile_repository.dart';
 import 'fakes/fake_sync_repository.dart';
@@ -31,6 +35,7 @@ void main() {
     AuthRepository? authRepository,
     SyncRepository? syncRepository,
     ProfileRepository? profileRepository,
+    FriendsRepository? friendsRepository,
     ImagePickerService? imagePicker,
   }) async {
     final database = db.AppDatabase(NativeDatabase.memory());
@@ -45,6 +50,7 @@ void main() {
         authRepository: authRepository ?? const UnconfiguredAuthRepository(),
         syncRepository: syncRepository ?? const NoopSyncRepository(),
         profileRepository: profileRepository ?? const NoopProfileRepository(),
+        friendsRepository: friendsRepository ?? const NoopFriendsRepository(),
         imagePicker: imagePicker ?? const NoopImagePickerService(),
       ),
     );
@@ -1081,9 +1087,206 @@ void main() {
     await tester.tap(find.byKey(const Key('profile-button')));
     await tester.pumpAndSettle();
 
+    expect(find.text('Sign in to claim a username'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('profile-username-field')))
+          .enabled,
+      isFalse,
+    );
+
+    await tester.drag(
+      find.byKey(const Key('profile-form')),
+      const Offset(0, -700),
+    );
+    await tester.pumpAndSettle();
+
     expect(
       find.text('Profile is saved on this device only', skipOffstage: false),
       findsOneWidget,
     );
+  });
+
+  testWidgets('profile saves username and sharing visibility when signed in', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository(
+      user: const AuthUser(id: 'user-1', email: 'profile@example.com'),
+    );
+    addTearDown(auth.dispose);
+    final profile = FakeProfileRepository();
+    final friends = FakeFriendsRepository();
+    await pumpApp(
+      tester,
+      authRepository: auth,
+      profileRepository: profile,
+      friendsRepository: friends,
+    );
+
+    await tester.tap(find.byKey(const Key('profile-button')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('profile-username-field')),
+      'Lauris_99',
+    );
+    await tester.pumpAndSettle();
+
+    final prsPicker = find.byKey(const Key('profile-prs-visibility'));
+    await tester.ensureVisible(prsPicker);
+    await tester.pumpAndSettle();
+    await tester.tap(prsPicker);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Friends').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('profile-save-button')));
+    await tester.pumpAndSettle();
+
+    expect(profile.lastSaved?.username, 'Lauris_99');
+    expect(profile.lastSaved?.prsVisibility, ContentVisibility.friends);
+    expect(profile.lastSaved?.workoutsVisibility, ContentVisibility.private);
+  });
+
+  testWidgets('profile rejects an invalid username', (tester) async {
+    final auth = FakeAuthRepository(
+      user: const AuthUser(id: 'user-1', email: 'profile@example.com'),
+    );
+    addTearDown(auth.dispose);
+    final profile = FakeProfileRepository();
+    await pumpApp(tester, authRepository: auth, profileRepository: profile);
+
+    await tester.tap(find.byKey(const Key('profile-button')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('profile-username-field')),
+      '1bad',
+    );
+    await tester.tap(find.byKey(const Key('profile-save-button')));
+    await tester.pumpAndSettle();
+
+    expect(profile.saveCount, 0);
+    expect(find.textContaining('3-20 letters'), findsWidgets);
+  });
+
+  testWidgets('profile friends button opens the friends screen', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository(
+      user: const AuthUser(id: 'user-1', email: 'profile@example.com'),
+    );
+    addTearDown(auth.dispose);
+    await pumpApp(
+      tester,
+      authRepository: auth,
+      profileRepository: FakeProfileRepository(),
+      friendsRepository: FakeFriendsRepository(),
+    );
+
+    await tester.tap(find.byKey(const Key('profile-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile-friends-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(AppBar, 'Friends'), findsOneWidget);
+    expect(find.byKey(const Key('friend-search-field')), findsOneWidget);
+    expect(find.text('No friends yet'), findsOneWidget);
+  });
+
+  testWidgets('friends screen accepts an incoming request', (tester) async {
+    final auth = FakeAuthRepository(
+      user: const AuthUser(id: 'user-1', email: 'friends@example.com'),
+    );
+    addTearDown(auth.dispose);
+    final friends = FakeFriendsRepository(
+      requests: const [
+        FriendUser(
+          id: 'user-2',
+          displayName: 'Jane Roe',
+          username: 'jane',
+          status: FriendshipStatus.pending,
+          incoming: true,
+          friendshipId: 'friendship-1',
+        ),
+      ],
+    );
+    await pumpApp(tester, authRepository: auth, friendsRepository: friends);
+
+    await tester.tap(find.byKey(const Key('profile-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile-friends-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('@jane'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('friend-accept-friendship-1')));
+    await tester.pumpAndSettle();
+
+    expect(friends.acceptCount, 1);
+    expect(friends.lastActionId, 'friendship-1');
+  });
+
+  testWidgets('friends screen searches and sends a request', (tester) async {
+    final auth = FakeAuthRepository(
+      user: const AuthUser(id: 'user-1', email: 'friends@example.com'),
+    );
+    addTearDown(auth.dispose);
+    final friends = FakeFriendsRepository(
+      searchResults: const [
+        FriendUser(id: 'user-2', displayName: 'Jane Roe', username: 'jane'),
+      ],
+    );
+    await pumpApp(tester, authRepository: auth, friendsRepository: friends);
+
+    await tester.tap(find.byKey(const Key('profile-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile-friends-button')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('friend-search-field')),
+      'jane',
+    );
+    await tester.tap(find.byKey(const Key('friend-search-button')));
+    await tester.pumpAndSettle();
+
+    expect(friends.lastQuery, 'jane');
+    expect(find.text('@jane'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('friend-add-user-2')));
+    await tester.pumpAndSettle();
+
+    expect(friends.sendCount, 1);
+    expect(friends.lastSentUserId, 'user-2');
+  });
+
+  testWidgets('friends screen removes a friend', (tester) async {
+    final auth = FakeAuthRepository(
+      user: const AuthUser(id: 'user-1', email: 'friends@example.com'),
+    );
+    addTearDown(auth.dispose);
+    final friends = FakeFriendsRepository(
+      friends: const [
+        FriendUser(
+          id: 'user-2',
+          displayName: 'Jane Roe',
+          username: 'jane',
+          status: FriendshipStatus.accepted,
+          friendshipId: 'friendship-2',
+        ),
+      ],
+    );
+    await pumpApp(tester, authRepository: auth, friendsRepository: friends);
+
+    await tester.tap(find.byKey(const Key('profile-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile-friends-button')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('friend-remove-friendship-2')));
+    await tester.pumpAndSettle();
+
+    expect(friends.removeCount, 1);
+    expect(find.text('No friends yet'), findsOneWidget);
   });
 }

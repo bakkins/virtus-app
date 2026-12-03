@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:virtus_app/data/database.dart';
 import 'package:virtus_app/models/user_profile.dart';
+import 'package:virtus_app/models/visibility.dart';
+import 'package:virtus_app/utils/username.dart';
 
 class ProfileFailure implements Exception {
   const ProfileFailure(this.message);
@@ -120,6 +122,10 @@ class SupabaseProfileRepository implements ProfileRepository {
       'display_name': updated.displayName,
       'bio': updated.bio,
       'avatar_url': updated.avatarUrl,
+      'username': updated.username,
+      'prs_visibility': updated.prsVisibility.value,
+      'workouts_visibility': updated.workoutsVisibility.value,
+      'discoverable': updated.discoverable,
       'updated_at': updated.updatedAt!.toUtc().toIso8601String(),
     }, onConflict: 'id');
   }
@@ -190,6 +196,12 @@ class SupabaseProfileRepository implements ProfileRepository {
     displayName: row['display_name'] as String? ?? '',
     bio: row['bio'] as String? ?? '',
     avatarUrl: row['avatar_url'] as String?,
+    username: row['username'] as String?,
+    prsVisibility: ContentVisibility.fromValue(row['prs_visibility']),
+    workoutsVisibility: ContentVisibility.fromValue(
+      row['workouts_visibility'],
+    ),
+    discoverable: row['discoverable'] as bool? ?? true,
     updatedAt: _parseDate(row['updated_at']),
   );
 
@@ -204,6 +216,15 @@ String profileErrorMessage(Object error) {
   if (error is ProfileFailure) return error.message;
 
   final message = error.toString().toLowerCase();
+  if (message.contains('profiles_username_unique') ||
+      (message.contains('duplicate key') && message.contains('username')) ||
+      (message.contains('unique constraint') && message.contains('username'))) {
+    return 'That username is already taken.';
+  }
+  if (message.contains('profiles_username_format') ||
+      (message.contains('check constraint') && message.contains('username'))) {
+    return usernameFormatHint;
+  }
   if (message.contains('failed host lookup') ||
       message.contains('connection failed') ||
       message.contains('network') ||

@@ -5,6 +5,7 @@ import 'package:virtus_app/data/database.dart' as db;
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/repositories/drift_workout_repository.dart';
+import 'package:virtus_app/repositories/friends_repository.dart';
 import 'package:virtus_app/repositories/profile_repository.dart';
 import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
@@ -49,6 +50,9 @@ void main() async {
   final ProfileRepository profileRepository = config.hasSupabaseConfig
       ? SupabaseProfileRepository(local: localProfile)
       : localProfile;
+  final FriendsRepository friendsRepository = config.hasSupabaseConfig
+      ? SupabaseFriendsRepository()
+      : const NoopFriendsRepository();
   final ImagePickerService imagePicker = DeviceImagePickerService();
 
   final workout = await repository.loadCurrent();
@@ -62,6 +66,7 @@ void main() async {
       authRepository: authRepository,
       syncRepository: syncRepository,
       profileRepository: profileRepository,
+      friendsRepository: friendsRepository,
       imagePicker: imagePicker,
       initialWorkout: workout,
     ),
@@ -78,6 +83,7 @@ class MainApp extends StatefulWidget {
     this.authRepository = const UnconfiguredAuthRepository(),
     this.syncRepository = const NoopSyncRepository(),
     this.profileRepository = const NoopProfileRepository(),
+    this.friendsRepository = const NoopFriendsRepository(),
     this.imagePicker = const NoopImagePickerService(),
     this.initialWorkout,
   });
@@ -89,6 +95,7 @@ class MainApp extends StatefulWidget {
   final AuthRepository authRepository;
   final SyncRepository syncRepository;
   final ProfileRepository profileRepository;
+  final FriendsRepository friendsRepository;
   final ImagePickerService imagePicker;
   final Workout? initialWorkout;
 
@@ -128,6 +135,7 @@ class _MainAppState extends State<MainApp> {
         authRepository: widget.authRepository,
         syncRepository: widget.syncRepository,
         profileRepository: widget.profileRepository,
+        friendsRepository: widget.friendsRepository,
         imagePicker: widget.imagePicker,
         initialWorkout: widget.initialWorkout,
         themeMode: _themeMode,
