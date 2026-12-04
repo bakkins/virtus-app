@@ -32,7 +32,9 @@ class _SyncSectionState extends State<SyncSection> {
   void initState() {
     super.initState();
     _user = widget.authRepository.currentUser;
-    _subscription = widget.authRepository.authStateChanges().listen(_onAuthChanged);
+    _subscription = widget.authRepository.authStateChanges().listen(
+      _onAuthChanged,
+    );
     _loadLastSync();
     if (_user != null) _sync();
   }
@@ -88,7 +90,7 @@ class _SyncSectionState extends State<SyncSection> {
   String get _subtitle {
     final user = _user;
     if (user == null || !widget.syncRepository.isAvailable) {
-      return 'Sign in to sync completed workouts';
+      return 'Sign in to sync workouts, routines and exercises';
     }
     final last = _lastSyncAt;
     if (last == null) return 'Not synced yet';
@@ -109,7 +111,7 @@ class _SyncSectionState extends State<SyncSection> {
             key: const Key('sync-section'),
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.cloud_sync),
-            title: const Text('Workout sync'),
+            title: const Text('Online sync'),
             subtitle: Text(_subtitle),
             trailing: canSync
                 ? IconButton(

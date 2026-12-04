@@ -4,6 +4,7 @@ import 'package:virtus_app/repositories/activity_repository.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/repositories/friends_repository.dart';
 import 'package:virtus_app/repositories/profile_content_repository.dart';
+import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
 import 'package:virtus_app/repositories/sync_repository.dart';
 import 'package:virtus_app/screens/activity_feed_screen.dart';
@@ -22,6 +23,7 @@ class SettingsScreen extends StatefulWidget {
     this.friendsRepository = const NoopFriendsRepository(),
     this.profileContentRepository = const NoopProfileContentRepository(),
     this.activityRepository = const NoopActivityRepository(),
+    this.routineRepository,
     required this.onGoalsSaved,
     required this.themeMode,
     required this.onThemeModeChanged,
@@ -33,6 +35,7 @@ class SettingsScreen extends StatefulWidget {
   final FriendsRepository friendsRepository;
   final ProfileContentRepository profileContentRepository;
   final ActivityRepository activityRepository;
+  final RoutineRepository? routineRepository;
   final VoidCallback onGoalsSaved;
   final ThemeMode themeMode;
   final Future<void> Function(ThemeMode) onThemeModeChanged;
@@ -98,6 +101,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         builder: (_) => FriendsScreen(
           repository: widget.friendsRepository,
           profileContentRepository: widget.profileContentRepository,
+          routineRepository: widget.routineRepository,
         ),
       ),
     );
@@ -109,6 +113,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         builder: (_) => ActivityFeedScreen(
           repository: widget.activityRepository,
           profileContentRepository: widget.profileContentRepository,
+          routineRepository: widget.routineRepository,
         ),
       ),
     );

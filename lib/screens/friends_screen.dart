@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:virtus_app/models/friendship.dart';
 import 'package:virtus_app/repositories/friends_repository.dart';
 import 'package:virtus_app/repositories/profile_content_repository.dart';
+import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/screens/member_profile_screen.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
 import 'package:virtus_app/widgets/common/app_card.dart';
@@ -12,10 +13,12 @@ class FriendsScreen extends StatefulWidget {
     super.key,
     required this.repository,
     this.profileContentRepository = const NoopProfileContentRepository(),
+    this.routineRepository,
   });
 
   final FriendsRepository repository;
   final ProfileContentRepository profileContentRepository;
+  final RoutineRepository? routineRepository;
 
   @override
   State<FriendsScreen> createState() => _FriendsScreenState();
@@ -323,6 +326,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
             builder: (_) => MemberProfileScreen(
               userId: friend.id,
               repository: widget.profileContentRepository,
+              routineRepository: widget.routineRepository,
               fallbackName: friend.displayName,
             ),
           ),

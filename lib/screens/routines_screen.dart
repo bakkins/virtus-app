@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:virtus_app/models/routine.dart';
+import 'package:virtus_app/models/visibility.dart';
 import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
@@ -28,6 +29,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
   bool _editorOpen = false;
   Routine? _editing;
   List<RoutineExercise> _exercises = const [];
+  ContentVisibility _visibility = ContentVisibility.private;
 
   @override
   void initState() {
@@ -52,6 +54,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
       _editorOpen = true;
       _editing = null;
       _exercises = <RoutineExercise>[];
+      _visibility = ContentVisibility.private;
     });
   }
 
@@ -70,6 +73,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
             ),
           )
           .toList();
+      _visibility = routine.visibility;
     });
   }
 
@@ -123,6 +127,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
         id: _editing?.id,
         name: name,
         createdAt: _editing?.createdAt,
+        visibility: _visibility,
         exercises: _exercises
             .map(
               (e) => RoutineExercise(
@@ -141,6 +146,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
       _editorOpen = false;
       _editing = null;
       _exercises = const [];
+      _visibility = ContentVisibility.private;
       _routines = widget.repository.loadRoutines();
     });
     _showMessage('Routine saved');
@@ -176,6 +182,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
       _editorOpen = false;
       _editing = null;
       _exercises = const [];
+      _visibility = ContentVisibility.private;
       _routines = widget.repository.loadRoutines();
     });
     _showMessage('Routine deleted');
@@ -240,7 +247,10 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
                 key: ValueKey('routine-${routine.name}'),
                 leading: const Icon(Icons.playlist_play),
                 title: Text(routine.name),
-                subtitle: Text('${routine.exercises.length} exercises'),
+                subtitle: Text(
+                  '${routine.exercises.length} exercises · '
+                  '${routine.visibility.label}',
+                ),
                 trailing: IconButton(
                   icon: const Icon(Icons.edit),
                   onPressed: () => _editRoutine(routine),
@@ -267,6 +277,35 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
             border: OutlineInputBorder(),
           ),
         ),
+        SizedBox(height: tokens.spacing.md),
+        InputDecorator(
+          decoration: const InputDecoration(
+            labelText: 'Who can see this routine',
+            border: OutlineInputBorder(),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<ContentVisibility>(
+              key: const Key('routine-visibility-picker'),
+              value: _visibility,
+              isExpanded: true,
+              onChanged: (value) {
+                if (value != null) setState(() => _visibility = value);
+              },
+              items: [
+                for (final option in ContentVisibility.values)
+                  DropdownMenuItem(value: option, child: Text(option.label)),
+              ],
+            ),
+          ),
+        ),
+        if (_visibility == ContentVisibility.private)
+          Padding(
+            padding: EdgeInsets.only(top: tokens.spacing.xs),
+            child: Text(
+              'Private routines stay on your account only.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
         SizedBox(height: tokens.spacing.lg),
         Text('Exercises', style: Theme.of(context).textTheme.titleMedium),
         SizedBox(height: tokens.spacing.sm),

@@ -4,7 +4,7 @@ A local-first Flutter workout app.
 
 ## Local Supabase development
 
-The app runs fully offline when Supabase is not configured. To enable Account/Auth and workout sync locally:
+The app runs fully offline when Supabase is not configured. To enable Account/Auth and online sync locally:
 
 1. Install Docker Desktop and start it.
 2. Install the Supabase CLI.
@@ -14,7 +14,7 @@ The app runs fully offline when Supabase is not configured. To enable Account/Au
    supabase migration up
    supabase status
    ```
-   `supabase migration up` creates the workout sync/profile tables, the avatar storage bucket, friendships, shared profile records, and RLS policies. Run it once after starting a fresh local stack.
+   `supabase migration up` creates the workout sync/profile tables, the exercise-library and routine sync tables, the avatar storage bucket, friendships, shared profile records, and RLS policies. Run it once after starting a fresh local stack.
 4. Copy `dart_defines.example.json` to a local file such as `dart_defines.local.json` and replace the anon key with the local anon key from `supabase status`. The local file is gitignored.
 5. Run the app with:
    ```powershell
@@ -34,14 +34,16 @@ The Android emulator cannot reach your PC at `127.0.0.1`. Use one of these appro
 
 Re-run `adb reverse` after restarting the emulator.
 
-### Workout sync
+### Online sync
 
-Sync runs only for signed-in users and only includes completed workouts plus their exercises/sets. Drafts, settings, goals, and routines stay local to the current account.
+Sync runs only for signed-in users. It includes completed workouts with their exercises/sets, routines, the saved exercise library (muscle group and PR rep setting), and manual PR entries. Drafts, settings and weekly goals stay local to the current account.
 
 - On sign-in, the app syncs automatically.
-- Use **Settings -> Workout sync -> Sync now** for a manual sync.
+- Use **Settings -> Online sync -> Sync now** for a manual sync.
 - Conflicts use last-updated-wins.
-- Deleted workouts are synced as tombstones so they stay deleted on other devices.
+- Deleted workouts, routines, exercises and manual PR entries are synced as tombstones so they stay deleted on other devices.
+- Exercise templates are matched by normalized exercise name, so the same exercise created offline on two devices merges instead of duplicating. Routines store exercise names and reconnect to the local exercise library when pulled.
+- Routines sync with their per-routine sharing setting. A routine is private unless you choose Friends or Everyone.
 - Signed-out and unconfigured apps remain fully offline.
 
 #### Local account isolation
@@ -51,7 +53,7 @@ Local SQLite rows are tagged with their owner, so multiple accounts can share on
 - Data created while signed out belongs to a device-local bucket.
 - The first account to sign in claims that local bucket.
 - Later accounts get their own bucket; signing out returns to a fresh local bucket instead of exposing the previous account's data.
-- Sync only uploads workouts from the current account's bucket.
+- Sync only uploads rows from the current account's bucket.
 
 ### User profile
 
@@ -72,10 +74,14 @@ Social features need Supabase plus a signed-in account. Without either, the app 
 - Personal records and recent workouts each have their own visibility: **Private** (default), **Friends**, or **Everyone**.
 - Recent workouts show a summary (date, exercise/set counts, volume). Exercise details are a separate switch per workout, so a friend can see that you trained without seeing every set.
 - Use the share icon on a workout's history detail screen to change its visibility or hide details.
+- Routines have their own visibility: **Only me** (default), **Friends**, or **Everyone**, chosen in the routine editor.
+- Shared routines appear on your profile. Friends can expand one to see the planned exercises and sets, then copy it into their own routines as a private copy.
 - Turning off **Discoverable** keeps your profile out of search results.
 - Verify the flow with two local Supabase accounts: sign in as A, send a request to B, accept it as B, then open B's profile from A's friends list.
 
 Workout details are protected by RLS as well as the UI. A workout appears on a profile only when both the profile section visibility and the workout's own visibility allow it, and exercise rows are only readable when **Show exercise details** is enabled.
+
+Shared routine exercise rows are also protected by RLS. A private routine's exercises are never returned to a friend, and only the owner can edit or delete a routine.
 
 ### Friend activity and likes
 

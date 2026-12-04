@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:virtus_app/data/database.dart' as db;
 import 'package:virtus_app/data/local_account.dart';
 import 'package:virtus_app/models/exercise.dart';
+import 'package:virtus_app/models/exercise_template.dart';
 import 'package:virtus_app/models/routine.dart';
 import 'package:virtus_app/models/user_profile.dart';
 import 'package:virtus_app/models/visibility.dart';
@@ -504,6 +505,235 @@ void main() {
     expect(await routines.loadRoutines(), isEmpty);
   });
 
+  test('routine sync list includes tombstones', () async {
+    final routine = Routine(
+      name: 'Pull day',
+      exercises: [RoutineExercise(name: 'Pull-Up', setCount: 4)],
+    );
+    await routines.saveRoutine(routine);
+
+    var syncable = await routines.loadRoutinesForSync();
+    expect(syncable, hasLength(1));
+    expect(syncable.single.deletedAt, isNull);
+    expect(syncable.single.exercises.single.setCount, 4);
+
+    await routines.deleteRoutine(routine.id);
+
+    syncable = await routines.loadRoutinesForSync();
+    expect(syncable, hasLength(1));
+    expect(syncable.single.deletedAt, isNotNull);
+    expect(await routines.loadRoutines(), isEmpty);
+  });
+
+  test('replacing a synced routine rewrites its exercise tree', () async {
+    final original = Routine(
+      name: 'Legs',
+      exercises: [RoutineExercise(name: 'Squat', setCount: 3)],
+    );
+    await routines.saveRoutine(original);
+
+    final incoming = Routine(
+      id: original.id,
+      name: 'Synced legs',
+      createdAt: original.createdAt,
+      updatedAt: DateTime(2026, 12, 4, 12),
+      visibility: ContentVisibility.everyone,
+      exercises: [
+        RoutineExercise(name: 'Leg Press', setCount: 5),
+        RoutineExercise(name: 'Calf Raise', setCount: 2),
+      ],
+    );
+    await routines.replaceSyncedRoutine(incoming);
+
+    final loaded = await routines.loadRoutines();
+    expect(loaded, hasLength(1));
+    expect(loaded.single.name, 'Synced legs');
+    expect(loaded.single.updatedAt, DateTime(2026, 12, 4, 12));
+    expect(loaded.single.visibility, ContentVisibility.everyone);
+    expect(loaded.single.exercises.map((e) => e.name).toList(), [
+      'Leg Press',
+      'Calf Raise',
+    ]);
+    expect(loaded.single.exercises.map((e) => e.setCount).toList(), [5, 2]);
+  });
+
+  test('routine visibility persists and appears in the sync list', () async {
+    final routine = Routine(
+      name: 'Shared legs',
+      visibility: ContentVisibility.friends,
+      exercises: [RoutineExercise(name: 'Squat', setCount: 3)],
+    );
+    await routines.saveRoutine(routine);
+
+    final loaded = (await routines.loadRoutines()).single;
+    expect(loaded.visibility, ContentVisibility.friends);
+
+    final syncable = (await routines.loadRoutinesForSync()).single;
+    expect(syncable.visibility, ContentVisibility.friends);
+  });
+
+  test('upgrading a v7 database gives routines private visibility', () async {
+    final upgraded = db.AppDatabase(
+      NativeDatabase.memory(
+        setup: (raw) {
+          raw.execute('''
+            CREATE TABLE routines (
+              id TEXT NOT NULL PRIMARY KEY,
+              owner_id TEXT NOT NULL DEFAULT 'local',
+              name TEXT NOT NULL,
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL,
+              deleted_at INTEGER NULL
+            )
+          ''');
+          raw.execute('''
+            INSERT INTO routines
+              (id, owner_id, name, created_at, updated_at, deleted_at)
+            VALUES ('old-routine', 'local', 'Old routine', 1, 1, NULL)
+          ''');
+          raw.execute('PRAGMA user_version = 7');
+        },
+      ),
+    );
+    addTearDown(upgraded.close);
+
+    final rows = await upgraded.select(upgraded.routines).get();
+    expect(rows, hasLength(1));
+    expect(rows.single.name, 'Old routine');
+    expect(rows.single.visibility, 'private');
+  });
+
+  test('deleted exercise templates can be restored by name', () async {
+    await stats.ensureTemplate(name: 'My Lift', muscleGroup: 'Custom');
+    final original = (await stats.savedExercises()).single;
+
+    await stats.deleteTemplate(original.id);
+    expect(await stats.savedExercises(), isEmpty);
+
+    await stats.ensureTemplate(name: 'my lift', muscleGroup: 'Custom');
+
+    final restored = (await stats.savedExercises()).single;
+    expect(restored.id, original.id);
+    expect(restored.name, 'My Lift');
+  });
+
+  test('template sync list includes tombstones', () async {
+    await stats.ensureTemplate(name: 'Bench Press', muscleGroup: 'Chest');
+    final template = (await stats.savedExercises()).single;
+
+    var syncable = await stats.loadTemplatesForSync();
+    expect(syncable, hasLength(1));
+    expect(syncable.single.normalizedName, 'bench press');
+    expect(syncable.single.category, 'Chest');
+    expect(syncable.single.deletedAt, isNull);
+
+    await stats.deleteTemplate(template.id);
+
+    syncable = await stats.loadTemplatesForSync();
+    expect(syncable, hasLength(1));
+    expect(syncable.single.id, template.id);
+    expect(syncable.single.deletedAt, isNotNull);
+  });
+
+  test('replacing a synced template merges by normalized name', () async {
+    await stats.ensureTemplate(name: 'Bench Press', muscleGroup: 'Chest');
+    final local = (await stats.savedExercises()).single;
+
+    await stats.replaceSyncedTemplate(
+      ExerciseTemplate(
+        id: 'remote-template-id',
+        name: 'Bench Press',
+        normalizedName: 'bench press',
+        category: 'Chest',
+        prRepCount: 5,
+        createdAt: DateTime(2026, 11, 1),
+        updatedAt: DateTime(2026, 12, 4),
+      ),
+    );
+
+    final merged = (await stats.savedExercises()).single;
+    expect(merged.id, local.id);
+    expect(await stats.exercisePrRepCount(local.id), 5);
+
+    await stats.replaceSyncedTemplate(
+      ExerciseTemplate(
+        id: 'remote-template-id',
+        name: 'Bench Press',
+        normalizedName: 'bench press',
+        category: 'Chest',
+        prRepCount: 5,
+        createdAt: DateTime(2026, 11, 1),
+        updatedAt: DateTime(2026, 12, 5),
+        deletedAt: DateTime(2026, 12, 5),
+      ),
+    );
+
+    expect(await stats.savedExercises(), isEmpty);
+  });
+
+  test('manual PR sync list includes tombstones', () async {
+    await repository.saveWorkout(sampleWorkout());
+    final template = (await stats.savedExercises()).single;
+    final manual = await stats.addManualPr(
+      templateId: template.id,
+      repCount: 5,
+      weight: 80,
+    );
+
+    var syncable = await stats.loadManualPrsForSync();
+    expect(syncable, hasLength(1));
+    expect(syncable.single.id, manual.id);
+    expect(syncable.single.exerciseName, 'Bench Press');
+    expect(syncable.single.normalizedName, 'bench press');
+    expect(syncable.single.deletedAt, isNull);
+
+    await stats.deleteManualPr(manual.id);
+
+    syncable = await stats.loadManualPrsForSync();
+    expect(syncable, hasLength(1));
+    expect(syncable.single.id, manual.id);
+    expect(syncable.single.deletedAt, isNotNull);
+    expect(await stats.manualPrs(template.id), isEmpty);
+  });
+
+  test('replacing a synced manual PR creates and tombstones it', () async {
+    await stats.ensureTemplate(name: 'Bench Press', muscleGroup: 'Chest');
+    final template = (await stats.savedExercises()).single;
+
+    await stats.replaceSyncedManualPr(
+      ManualPrSyncRecord(
+        id: 'remote-pr',
+        exerciseName: 'Bench Press',
+        normalizedName: 'bench press',
+        repCount: 5,
+        weight: 90,
+        date: DateTime(2026, 12, 3),
+        updatedAt: DateTime(2026, 12, 3),
+      ),
+    );
+
+    var prs = await stats.manualPrs(template.id);
+    expect(prs, hasLength(1));
+    expect(prs.single.id, 'remote-pr');
+    expect(prs.single.weight, 90);
+
+    await stats.replaceSyncedManualPr(
+      ManualPrSyncRecord(
+        id: 'remote-pr',
+        exerciseName: 'Bench Press',
+        normalizedName: 'bench press',
+        repCount: 5,
+        weight: 90,
+        date: DateTime(2026, 12, 3),
+        updatedAt: DateTime(2026, 12, 4),
+        deletedAt: DateTime(2026, 12, 4),
+      ),
+    );
+
+    prs = await stats.manualPrs(template.id);
+    expect(prs, isEmpty);
+  });
+
   test('completed sync list includes deleted workout tombstones', () async {
     final workout = sampleWorkout();
     await repository.saveWorkout(workout);
@@ -669,6 +899,27 @@ void main() {
       await scope.switchTo('user-a');
       expect((await scopedProfile.load()).displayName, 'Alice');
       expect((await scopedSettings.loadGoals()).workouts, 2);
+    });
+
+    test('templates and manual PRs follow the account', () async {
+      await scopedStats.ensureTemplate(
+        name: 'Bench Press',
+        muscleGroup: 'Chest',
+      );
+      final template = (await scopedStats.savedExercises()).single;
+      await scopedStats.addManualPr(
+        templateId: template.id,
+        repCount: 1,
+        weight: 100,
+      );
+
+      await scope.switchTo('user-a');
+      expect(await scopedStats.loadTemplatesForSync(), hasLength(1));
+      expect(await scopedStats.loadManualPrsForSync(), hasLength(1));
+
+      await scope.switchTo('user-b');
+      expect(await scopedStats.loadTemplatesForSync(), isEmpty);
+      expect(await scopedStats.loadManualPrsForSync(), isEmpty);
     });
   });
 }

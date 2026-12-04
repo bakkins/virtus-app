@@ -1,5 +1,4 @@
 import 'package:drift/drift.dart';
-import 'package:uuid/uuid.dart';
 import 'package:virtus_app/data/database.dart' as db;
 import 'package:virtus_app/data/local_account.dart';
 import 'package:virtus_app/data/local_owner.dart';
@@ -7,6 +6,7 @@ import 'package:virtus_app/models/exercise.dart';
 import 'package:virtus_app/models/visibility.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/models/workout_set.dart';
+import 'package:virtus_app/repositories/template_resolver.dart';
 import 'package:virtus_app/repositories/workout_repository.dart';
 
 class DriftWorkoutRepository implements WorkoutRepository {
@@ -116,6 +116,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
         workout,
         status: _completed,
         deletedAt: workout.deletedAt,
+        restoreDeletedTemplates: false,
       );
     });
   }
@@ -151,6 +152,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
     Workout workout, {
     required String status,
     DateTime? deletedAt,
+    bool restoreDeletedTemplates = true,
   }) async {
     await _db
         .into(_db.workouts)
@@ -171,7 +173,10 @@ class DriftWorkoutRepository implements WorkoutRepository {
 
     for (var i = 0; i < workout.exercises.length; i++) {
       final exercise = workout.exercises[i];
-      final templateId = await _resolveTemplateId(exercise.name);
+      final templateId = await _resolveTemplateId(
+        exercise.name,
+        restoreDeleted: restoreDeletedTemplates,
+      );
 
       await _db
           .into(_db.exercises)
@@ -203,38 +208,13 @@ class DriftWorkoutRepository implements WorkoutRepository {
     }
   }
 
-  Future<String> _resolveTemplateId(String name) async {
-    final trimmed = name.trim();
-    final normalized = trimmed.toLowerCase();
-
-    final existing =
-        await (_db.select(_db.exerciseTemplates)..where(
-              (t) =>
-                  t.ownerId.equals(_owner) &
-                  t.normalizedName.equals(normalized) &
-                  t.deletedAt.isNull(),
-            ))
-            .getSingleOrNull();
-
-    if (existing != null) return existing.id;
-
-    final id = const Uuid().v4();
-    final now = DateTime.now();
-
-    await _db
-        .into(_db.exerciseTemplates)
-        .insert(
-          db.ExerciseTemplatesCompanion.insert(
-            id: id,
-            ownerId: Value(_owner),
-            name: trimmed,
-            normalizedName: normalized,
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
-
-    return id;
+  Future<String> _resolveTemplateId(String name, {bool restoreDeleted = true}) {
+    return resolveExerciseTemplate(
+      _db,
+      ownerId: _owner,
+      name: name,
+      restoreDeleted: restoreDeleted,
+    );
   }
 
   Future<Workout> _hydrate(db.Workout row) async {

@@ -1,9 +1,13 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 import 'package:virtus_app/data/local_account.dart';
 import 'package:virtus_app/models/exercise.dart';
+import 'package:virtus_app/models/exercise_template.dart';
+import 'package:virtus_app/models/routine.dart';
 import 'package:virtus_app/models/visibility.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/models/workout_set.dart';
+import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
 import 'package:virtus_app/repositories/sync_repository.dart';
@@ -14,6 +18,7 @@ class SupabaseSyncRepository implements SyncRepository {
     required this._workouts,
     required this._settings,
     required this._statistics,
+    required this._routines,
     this.account,
     SupabaseClient? client,
   }) : _client = client ?? Supabase.instance.client;
@@ -21,6 +26,7 @@ class SupabaseSyncRepository implements SyncRepository {
   final WorkoutRepository _workouts;
   final SettingsRepository _settings;
   final StatisticsRepository _statistics;
+  final RoutineRepository _routines;
   final LocalAccountScope? account;
   final SupabaseClient _client;
 
@@ -34,7 +40,7 @@ class SupabaseSyncRepository implements SyncRepository {
   Future<SyncResult> syncNow() async {
     final user = _client.auth.currentUser;
     if (user == null) {
-      throw const SyncFailure('Sign in to sync workouts.');
+      throw const SyncFailure('Sign in to sync your data.');
     }
 
     final scope = account;
@@ -45,12 +51,37 @@ class SupabaseSyncRepository implements SyncRepository {
       }
     }
 
+    final workouts = await _syncWorkouts(user.id);
+    final templates = await _syncTemplates(user.id);
+    final routines = await _syncRoutines(user.id);
+    final manualPrs = await _syncManualPrs(user.id);
+
+    await _syncPersonalRecords(user.id);
+
+    final syncedAt = DateTime.now().toUtc();
+    await _settings.saveLastSyncAt(syncedAt);
+    return SyncResult(
+      pushed:
+          workouts.pushed +
+          templates.pushed +
+          routines.pushed +
+          manualPrs.pushed,
+      pulled:
+          workouts.pulled +
+          templates.pulled +
+          routines.pulled +
+          manualPrs.pulled,
+      syncedAt: syncedAt,
+    );
+  }
+
+  Future<({int pushed, int pulled})> _syncWorkouts(String userId) async {
     final localWorkouts = await _workouts.loadCompletedForSync();
     final localById = <String, Workout>{
       for (final workout in localWorkouts) workout.id: workout,
     };
 
-    final rows = await _client.from('workouts').select().eq('user_id', user.id);
+    final rows = await _client.from('workouts').select().eq('user_id', userId);
     final remoteById = <String, Map<String, dynamic>>{};
     for (final row in rows) {
       final map = Map<String, dynamic>.from(row as Map);
@@ -61,7 +92,7 @@ class SupabaseSyncRepository implements SyncRepository {
     for (final workout in localWorkouts) {
       final remote = remoteById[workout.id];
       if (remote == null || _isLocalNewer(workout.updatedAt, remote)) {
-        await _pushWorkout(user.id, workout);
+        await _pushWorkout(userId, workout);
         pushed++;
       }
     }
@@ -78,11 +109,137 @@ class SupabaseSyncRepository implements SyncRepository {
       pulled++;
     }
 
-    await _syncPersonalRecords(user.id);
+    return (pushed: pushed, pulled: pulled);
+  }
 
-    final syncedAt = DateTime.now().toUtc();
-    await _settings.saveLastSyncAt(syncedAt);
-    return SyncResult(pushed: pushed, pulled: pulled, syncedAt: syncedAt);
+  Future<({int pushed, int pulled})> _syncTemplates(String userId) async {
+    final localTemplates = await _statistics.loadTemplatesForSync();
+    final localByName = <String, ExerciseTemplate>{
+      for (final template in localTemplates) template.normalizedName: template,
+    };
+
+    final rows = await _client
+        .from('exercise_templates')
+        .select()
+        .eq('user_id', userId);
+    final remoteByName = <String, Map<String, dynamic>>{};
+    for (final row in rows) {
+      final map = Map<String, dynamic>.from(row as Map);
+      remoteByName[map['normalized_name'] as String] = map;
+    }
+
+    var pushed = 0;
+    for (final template in localTemplates) {
+      final remote = remoteByName[template.normalizedName];
+      if (remote == null || _isLocalNewer(template.updatedAt, remote)) {
+        await _client
+            .from('exercise_templates')
+            .upsert(
+              _templateRow(userId, template, remote),
+              onConflict: 'user_id,normalized_name',
+            );
+        pushed++;
+      }
+    }
+
+    var pulled = 0;
+    for (final entry in remoteByName.entries) {
+      final remote = entry.value;
+      final local = localByName[entry.key];
+      if (local != null && !_isRemoteNewer(remote, local.updatedAt)) {
+        continue;
+      }
+      await _statistics.replaceSyncedTemplate(_templateFromRow(remote, local));
+      pulled++;
+    }
+
+    return (pushed: pushed, pulled: pulled);
+  }
+
+  Future<({int pushed, int pulled})> _syncRoutines(String userId) async {
+    final localRoutines = await _routines.loadRoutinesForSync();
+    final localById = <String, Routine>{
+      for (final routine in localRoutines) routine.id: routine,
+    };
+
+    final rows = await _client.from('routines').select().eq('user_id', userId);
+    final remoteById = <String, Map<String, dynamic>>{};
+    for (final row in rows) {
+      final map = Map<String, dynamic>.from(row as Map);
+      remoteById[map['id'] as String] = map;
+    }
+
+    var pushed = 0;
+    for (final routine in localRoutines) {
+      final remote = remoteById[routine.id];
+      if (remote == null || _isLocalNewer(routine.updatedAt, remote)) {
+        await _pushRoutine(userId, routine);
+        pushed++;
+      }
+    }
+
+    var pulled = 0;
+    for (final entry in remoteById.entries) {
+      final remote = entry.value;
+      final local = localById[entry.key];
+      if (local != null && !_isRemoteNewer(remote, local.updatedAt)) {
+        continue;
+      }
+      final routine = await _pullRoutine(remote);
+      await _routines.replaceSyncedRoutine(routine);
+      pulled++;
+    }
+
+    return (pushed: pushed, pulled: pulled);
+  }
+
+  Future<({int pushed, int pulled})> _syncManualPrs(String userId) async {
+    final localPrs = await _statistics.loadManualPrsForSync();
+    final localById = <String, ManualPrSyncRecord>{
+      for (final pr in localPrs) pr.id: pr,
+    };
+
+    final rows = await _client
+        .from('exercise_prs')
+        .select()
+        .eq('user_id', userId);
+    final remoteById = <String, Map<String, dynamic>>{};
+    for (final row in rows) {
+      final map = Map<String, dynamic>.from(row as Map);
+      remoteById[map['id'] as String] = map;
+    }
+
+    var pushed = 0;
+    for (final pr in localPrs) {
+      final remote = remoteById[pr.id];
+      if (remote == null || _isLocalNewer(pr.updatedAt, remote)) {
+        await _client.from('exercise_prs').upsert({
+          'id': pr.id,
+          'user_id': userId,
+          'normalized_name': pr.normalizedName,
+          'exercise_name': pr.exerciseName,
+          'rep_count': pr.repCount,
+          'weight': pr.weight,
+          'date': pr.date.toUtc().toIso8601String(),
+          'updated_at': pr.updatedAt.toUtc().toIso8601String(),
+          'deleted_at': pr.deletedAt?.toUtc().toIso8601String(),
+        }, onConflict: 'id');
+        pushed++;
+      }
+    }
+
+    var pulled = 0;
+    for (final entry in remoteById.entries) {
+      final remote = entry.value;
+      final local = localById[entry.key];
+      if (local != null && !_isRemoteNewer(remote, local.updatedAt)) {
+        continue;
+      }
+      await _statistics.replaceSyncedManualPr(_manualPrFromRow(remote));
+      pulled++;
+    }
+
+    return (pushed: pushed, pulled: pulled);
   }
 
   Future<void> _pushWorkout(String userId, Workout workout) async {
@@ -159,7 +316,11 @@ class SupabaseSyncRepository implements SyncRepository {
       final exercise = Map<String, dynamic>.from(exerciseRow as Map);
       final exerciseId = exercise['id'] as String;
       final name = exercise['name'] as String;
-      await _statistics.ensureTemplate(name: name, muscleGroup: '');
+      await _statistics.ensureTemplate(
+        name: name,
+        muscleGroup: '',
+        restoreDeleted: false,
+      );
 
       final setRows = await _client
           .from('workout_sets')
@@ -190,6 +351,135 @@ class SupabaseSyncRepository implements SyncRepository {
       visibility: ContentVisibility.fromValue(row['visibility']),
       showDetails: row['show_details'] as bool? ?? true,
       exercises: exercises,
+    );
+  }
+
+  Map<String, Object?> _templateRow(
+    String userId,
+    ExerciseTemplate template,
+    Map<String, dynamic>? remote,
+  ) {
+    final localCategory = template.category?.trim();
+    final remoteCategory = _stringOrNull(remote?['category']);
+    final remoteRepCount = (remote?['pr_rep_count'] as num?)?.toInt();
+    return {
+      'user_id': userId,
+      'normalized_name': template.normalizedName,
+      'name': template.name,
+      'category': localCategory == null || localCategory.isEmpty
+          ? remoteCategory
+          : localCategory,
+      'pr_rep_count': template.prRepCount ?? remoteRepCount,
+      'created_at': template.createdAt.toUtc().toIso8601String(),
+      'updated_at': template.updatedAt.toUtc().toIso8601String(),
+      'deleted_at': template.deletedAt?.toUtc().toIso8601String(),
+    };
+  }
+
+  ExerciseTemplate _templateFromRow(
+    Map<String, dynamic> row,
+    ExerciseTemplate? local,
+  ) {
+    final createdAt = _parseDate(row['created_at']) ?? DateTime.now().toUtc();
+    final deletedAt = _parseDate(row['deleted_at']);
+    final remoteCategory = _stringOrNull(row['category']);
+    final remoteRepCount = (row['pr_rep_count'] as num?)?.toInt();
+    return ExerciseTemplate(
+      id: local?.id ?? const Uuid().v4(),
+      name: row['name'] as String? ?? row['normalized_name'] as String,
+      normalizedName: row['normalized_name'] as String,
+      category: deletedAt == null
+          ? remoteCategory ?? local?.category
+          : remoteCategory,
+      prRepCount: deletedAt == null
+          ? remoteRepCount ?? local?.prRepCount
+          : remoteRepCount,
+      createdAt: createdAt,
+      updatedAt: _parseDate(row['updated_at']) ?? createdAt,
+      deletedAt: deletedAt,
+    );
+  }
+
+  Future<void> _pushRoutine(String userId, Routine routine) async {
+    await _client.from('routines').upsert({
+      'id': routine.id,
+      'user_id': userId,
+      'name': routine.name,
+      'visibility': routine.visibility.value,
+      'created_at': routine.createdAt.toUtc().toIso8601String(),
+      'updated_at': routine.updatedAt.toUtc().toIso8601String(),
+      'deleted_at': routine.deletedAt?.toUtc().toIso8601String(),
+    }, onConflict: 'id');
+
+    await _client
+        .from('routine_exercises')
+        .delete()
+        .eq('routine_id', routine.id);
+
+    if (routine.deletedAt != null) return;
+
+    final exerciseRows = <Map<String, dynamic>>[
+      for (var i = 0; i < routine.exercises.length; i++)
+        {
+          'id': routine.exercises[i].id,
+          'user_id': userId,
+          'routine_id': routine.id,
+          'name': routine.exercises[i].name,
+          'position': i,
+          'set_count': routine.exercises[i].setCount < 1
+              ? 1
+              : routine.exercises[i].setCount,
+        },
+    ];
+
+    if (exerciseRows.isNotEmpty) {
+      await _client
+          .from('routine_exercises')
+          .upsert(exerciseRows, onConflict: 'id');
+    }
+  }
+
+  Future<Routine> _pullRoutine(Map<String, dynamic> row) async {
+    final id = row['id'] as String;
+    final deletedAt = _parseDate(row['deleted_at']);
+
+    final exerciseRows = deletedAt == null
+        ? await _client
+              .from('routine_exercises')
+              .select()
+              .eq('routine_id', id)
+              .order('position')
+        : const <Map<String, dynamic>>[];
+
+    return Routine(
+      id: id,
+      name: row['name'] as String,
+      createdAt: _parseDate(row['created_at']) ?? DateTime.now().toUtc(),
+      updatedAt: _parseDate(row['updated_at']) ?? DateTime.now().toUtc(),
+      deletedAt: deletedAt,
+      visibility: ContentVisibility.fromValue(row['visibility']),
+      exercises: [
+        for (final exerciseRow in exerciseRows)
+          RoutineExercise(
+            id: (Map<String, dynamic>.from(exerciseRow as Map))['id'] as String,
+            name: exerciseRow['name'] as String,
+            setCount: (exerciseRow['set_count'] as num?)?.toInt() ?? 1,
+          ),
+      ],
+    );
+  }
+
+  ManualPrSyncRecord _manualPrFromRow(Map<String, dynamic> row) {
+    final date = _parseDate(row['date']) ?? DateTime.now().toUtc();
+    return ManualPrSyncRecord(
+      id: row['id'] as String,
+      exerciseName: row['exercise_name'] as String,
+      normalizedName: row['normalized_name'] as String,
+      repCount: (row['rep_count'] as num).toInt(),
+      weight: (row['weight'] as num).toDouble(),
+      date: date,
+      updatedAt: _parseDate(row['updated_at']) ?? date,
+      deletedAt: _parseDate(row['deleted_at']),
     );
   }
 
@@ -260,6 +550,12 @@ class SupabaseSyncRepository implements SyncRepository {
     final remoteUpdatedAt = _parseDate(remote['updated_at']);
     if (remoteUpdatedAt == null) return false;
     return remoteUpdatedAt.toUtc().isAfter(localUpdatedAt.toUtc());
+  }
+
+  String? _stringOrNull(Object? value) {
+    if (value is! String) return null;
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
   }
 
   DateTime? _parseDate(Object? value) {

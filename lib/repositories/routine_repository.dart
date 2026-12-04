@@ -1,14 +1,21 @@
 import 'package:drift/drift.dart';
-import 'package:uuid/uuid.dart';
 import 'package:virtus_app/data/database.dart' as db;
 import 'package:virtus_app/data/local_account.dart';
 import 'package:virtus_app/data/local_owner.dart';
 import 'package:virtus_app/models/routine.dart';
+import 'package:virtus_app/models/visibility.dart';
+import 'package:virtus_app/repositories/template_resolver.dart';
 
 abstract class RoutineRepository {
   Future<List<Routine>> loadRoutines();
   Future<void> saveRoutine(Routine routine);
   Future<void> deleteRoutine(String id);
+
+  /// Loads every routine for the current account, including tombstones.
+  Future<List<Routine>> loadRoutinesForSync();
+
+  /// Applies a remote routine and replaces its exercise list.
+  Future<void> replaceSyncedRoutine(Routine routine);
 }
 
 class DriftRoutineRepository implements RoutineRepository {
@@ -36,56 +43,7 @@ class DriftRoutineRepository implements RoutineRepository {
     if (name.isEmpty) return;
 
     await _db.transaction(() async {
-      final existing =
-          await (_db.select(_db.routines)..where(
-                (r) => r.id.equals(routine.id) & r.ownerId.equals(_owner),
-              ))
-              .getSingleOrNull();
-
-      if (existing == null) {
-        await _db
-            .into(_db.routines)
-            .insert(
-              db.RoutinesCompanion.insert(
-                id: routine.id,
-                ownerId: Value(_owner),
-                name: name,
-                createdAt: routine.createdAt,
-                updatedAt: DateTime.now(),
-              ),
-            );
-      } else {
-        await (_db.update(
-              _db.routines,
-            )..where((r) => r.id.equals(routine.id) & r.ownerId.equals(_owner)))
-            .write(
-              db.RoutinesCompanion(
-                name: Value(name),
-                updatedAt: Value(DateTime.now()),
-                deletedAt: const Value<DateTime?>(null),
-              ),
-            );
-      }
-
-      await (_db.delete(
-        _db.routineExercises,
-      )..where((e) => e.routineId.equals(routine.id))).go();
-
-      for (var i = 0; i < routine.exercises.length; i++) {
-        final exercise = routine.exercises[i];
-        await _db
-            .into(_db.routineExercises)
-            .insert(
-              db.RoutineExercisesCompanion.insert(
-                id: exercise.id,
-                routineId: routine.id,
-                templateId: Value(await _resolveTemplateId(exercise)),
-                name: exercise.name,
-                position: i,
-                setCount: Value(exercise.setCount < 1 ? 1 : exercise.setCount),
-              ),
-            );
-      }
+      await _writeRoutine(routine);
     });
   }
 
@@ -99,38 +57,105 @@ class DriftRoutineRepository implements RoutineRepository {
     );
   }
 
-  Future<String?> _resolveTemplateId(RoutineExercise exercise) async {
+  @override
+  Future<List<Routine>> loadRoutinesForSync() async {
+    final rows = await (_db.select(
+      _db.routines,
+    )..where((r) => r.ownerId.equals(_owner))).get();
+
+    return Future.wait(rows.map(_hydrate));
+  }
+
+  @override
+  Future<void> replaceSyncedRoutine(Routine routine) async {
+    await _db.transaction(() async {
+      await _writeRoutine(routine, restoreDeletedTemplates: false);
+    });
+  }
+
+  Future<void> _writeRoutine(
+    Routine routine, {
+    bool restoreDeletedTemplates = true,
+  }) async {
+    final name = routine.name.trim();
+    if (name.isEmpty) return;
+
+    final existing =
+        await (_db.select(
+              _db.routines,
+            )..where((r) => r.id.equals(routine.id) & r.ownerId.equals(_owner)))
+            .getSingleOrNull();
+
+    if (existing == null) {
+      await _db
+          .into(_db.routines)
+          .insert(
+            db.RoutinesCompanion.insert(
+              id: routine.id,
+              ownerId: Value(_owner),
+              name: name,
+              visibility: Value(routine.visibility.value),
+              createdAt: routine.createdAt,
+              updatedAt: routine.updatedAt,
+              deletedAt: Value(routine.deletedAt),
+            ),
+          );
+    } else {
+      await (_db.update(_db.routines)
+            ..where((r) => r.id.equals(routine.id) & r.ownerId.equals(_owner)))
+          .write(
+            db.RoutinesCompanion(
+              name: Value(name),
+              visibility: Value(routine.visibility.value),
+              updatedAt: Value(routine.updatedAt),
+              deletedAt: Value(routine.deletedAt),
+            ),
+          );
+    }
+
+    await (_db.delete(
+      _db.routineExercises,
+    )..where((e) => e.routineId.equals(routine.id))).go();
+
+    if (routine.deletedAt != null) return;
+
+    for (var i = 0; i < routine.exercises.length; i++) {
+      final exercise = routine.exercises[i];
+      await _db
+          .into(_db.routineExercises)
+          .insert(
+            db.RoutineExercisesCompanion.insert(
+              id: exercise.id,
+              routineId: routine.id,
+              templateId: Value(
+                await _resolveTemplateId(
+                  exercise,
+                  restoreDeleted: restoreDeletedTemplates,
+                ),
+              ),
+              name: exercise.name,
+              position: i,
+              setCount: Value(exercise.setCount < 1 ? 1 : exercise.setCount),
+            ),
+          );
+    }
+  }
+
+  Future<String?> _resolveTemplateId(
+    RoutineExercise exercise, {
+    bool restoreDeleted = true,
+  }) async {
     if (exercise.templateId != null) return exercise.templateId;
 
     final name = exercise.name.trim();
     if (name.isEmpty) return null;
 
-    final normalized = name.toLowerCase();
-    final existing =
-        await (_db.select(_db.exerciseTemplates)..where(
-              (t) =>
-                  t.ownerId.equals(_owner) &
-                  t.normalizedName.equals(normalized) &
-                  t.deletedAt.isNull(),
-            ))
-            .getSingleOrNull();
-    if (existing != null) return existing.id;
-
-    final id = const Uuid().v4();
-    final now = DateTime.now();
-    await _db
-        .into(_db.exerciseTemplates)
-        .insert(
-          db.ExerciseTemplatesCompanion.insert(
-            id: id,
-            ownerId: Value(_owner),
-            name: name,
-            normalizedName: normalized,
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
-    return id;
+    return resolveExerciseTemplate(
+      _db,
+      ownerId: _owner,
+      name: name,
+      restoreDeleted: restoreDeleted,
+    );
   }
 
   Future<Routine> _hydrate(db.Routine row) async {
@@ -145,6 +170,8 @@ class DriftRoutineRepository implements RoutineRepository {
       name: row.name,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
+      deletedAt: row.deletedAt,
+      visibility: ContentVisibility.fromValue(row.visibility),
       exercises: exerciseRows
           .map(
             (e) => RoutineExercise(

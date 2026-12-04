@@ -1,8 +1,11 @@
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
-import 'package:virtus_app/data/database.dart';
+import 'package:virtus_app/data/database.dart' hide ExerciseTemplate;
 import 'package:virtus_app/data/local_account.dart';
 import 'package:virtus_app/data/local_owner.dart';
+import 'package:virtus_app/models/exercise_template.dart'
+    show ExerciseTemplate, ManualPrSyncRecord;
+import 'package:virtus_app/repositories/template_resolver.dart';
 
 class SavedExercise {
   const SavedExercise({
@@ -119,6 +122,7 @@ abstract class StatisticsRepository {
   Future<void> ensureTemplate({
     required String name,
     required String muscleGroup,
+    bool restoreDeleted = true,
   });
   Future<void> deleteTemplate(String id);
   Future<List<SetProgress>> exerciseHistory(String templateId);
@@ -137,6 +141,18 @@ abstract class StatisticsRepository {
   Future<void> deleteManualPr(String id);
   Future<int> workoutsThisWeek();
   Future<double> volumeThisWeek();
+
+  /// Loads every template for the current account, including tombstones.
+  Future<List<ExerciseTemplate>> loadTemplatesForSync();
+
+  /// Applies a remote template row, merging by normalized exercise name.
+  Future<void> replaceSyncedTemplate(ExerciseTemplate template);
+
+  /// Loads every manual PR for the current account, including tombstones.
+  Future<List<ManualPrSyncRecord>> loadManualPrsForSync();
+
+  /// Applies a remote manual PR row.
+  Future<void> replaceSyncedManualPr(ManualPrSyncRecord pr);
 }
 
 class DriftStatisticsRepository implements StatisticsRepository {
@@ -176,59 +192,35 @@ class DriftStatisticsRepository implements StatisticsRepository {
   Future<void> ensureTemplate({
     required String name,
     required String muscleGroup,
+    bool restoreDeleted = true,
   }) async {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return;
-
-    final normalized = trimmed.toLowerCase();
-    final existing =
-        await (_db.select(_db.exerciseTemplates)..where(
-              (t) =>
-                  t.ownerId.equals(_owner) &
-                  t.normalizedName.equals(normalized) &
-                  t.deletedAt.isNull(),
-            ))
-            .getSingleOrNull();
-
-    if (existing != null) {
-      if (existing.category != muscleGroup) {
-        await (_db.update(_db.exerciseTemplates)..where(
-              (t) => t.id.equals(existing.id) & t.ownerId.equals(_owner),
-            ))
-            .write(
-              ExerciseTemplatesCompanion(
-                category: Value(muscleGroup),
-                updatedAt: Value(DateTime.now()),
-              ),
-            );
-      }
-      return;
-    }
-
-    final now = DateTime.now();
-    await _db
-        .into(_db.exerciseTemplates)
-        .insert(
-          ExerciseTemplatesCompanion.insert(
-            id: const Uuid().v4(),
-            ownerId: Value(_owner),
-            name: trimmed,
-            normalizedName: normalized,
-            category: Value(muscleGroup),
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
+    await resolveExerciseTemplate(
+      _db,
+      ownerId: _owner,
+      name: name,
+      category: muscleGroup,
+      restoreDeleted: restoreDeleted,
+    );
   }
 
   @override
   Future<void> deleteTemplate(String id) async {
     final now = DateTime.now();
-    await (_db.update(
-      _db.exerciseTemplates,
-    )..where((t) => t.id.equals(id) & t.ownerId.equals(_owner))).write(
-      ExerciseTemplatesCompanion(deletedAt: Value(now), updatedAt: Value(now)),
-    );
+    await _db.transaction(() async {
+      await (_db.update(
+        _db.exerciseTemplates,
+      )..where((t) => t.id.equals(id) & t.ownerId.equals(_owner))).write(
+        ExerciseTemplatesCompanion(
+          deletedAt: Value(now),
+          updatedAt: Value(now),
+        ),
+      );
+      await (_db.update(_db.exercisePrs)
+            ..where((p) => p.templateId.equals(id) & p.ownerId.equals(_owner)))
+          .write(
+            ExercisePrsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+          );
+    });
   }
 
   @override
@@ -487,9 +479,14 @@ class DriftStatisticsRepository implements StatisticsRepository {
   @override
   Future<void> setExercisePrRepCount(String templateId, int repCount) async {
     final normalized = repCount == 5 ? 5 : 1;
-    await (_db.update(_db.exerciseTemplates)
-          ..where((t) => t.id.equals(templateId) & t.ownerId.equals(_owner)))
-        .write(ExerciseTemplatesCompanion(prRepCount: Value(normalized)));
+    await (_db.update(
+      _db.exerciseTemplates,
+    )..where((t) => t.id.equals(templateId) & t.ownerId.equals(_owner))).write(
+      ExerciseTemplatesCompanion(
+        prRepCount: Value(normalized),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
   }
 
   @override
@@ -498,7 +495,9 @@ class DriftStatisticsRepository implements StatisticsRepository {
         await (_db.select(_db.exercisePrs)
               ..where(
                 (p) =>
-                    p.ownerId.equals(_owner) & p.templateId.equals(templateId),
+                    p.ownerId.equals(_owner) &
+                    p.templateId.equals(templateId) &
+                    p.deletedAt.isNull(),
               )
               ..orderBy([(p) => OrderingTerm.desc(p.date)]))
             .get();
@@ -522,12 +521,13 @@ class DriftStatisticsRepository implements StatisticsRepository {
     required int repCount,
     required double weight,
   }) async {
+    final now = DateTime.now();
     final pr = ManualPr(
       id: const Uuid().v4(),
       templateId: templateId,
       repCount: repCount == 5 ? 5 : 1,
       weight: weight,
-      date: DateTime.now(),
+      date: now,
     );
     await _db
         .into(_db.exercisePrs)
@@ -539,6 +539,7 @@ class DriftStatisticsRepository implements StatisticsRepository {
             repCount: pr.repCount,
             weight: pr.weight,
             date: pr.date,
+            updatedAt: Value(now),
           ),
         );
     return pr;
@@ -546,9 +547,148 @@ class DriftStatisticsRepository implements StatisticsRepository {
 
   @override
   Future<void> deleteManualPr(String id) async {
-    await (_db.delete(
+    final now = DateTime.now();
+    await (_db.update(
       _db.exercisePrs,
-    )..where((p) => p.id.equals(id) & p.ownerId.equals(_owner))).go();
+    )..where((p) => p.id.equals(id) & p.ownerId.equals(_owner))).write(
+      ExercisePrsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+    );
+  }
+
+  @override
+  Future<List<ExerciseTemplate>> loadTemplatesForSync() async {
+    final rows = await (_db.select(
+      _db.exerciseTemplates,
+    )..where((t) => t.ownerId.equals(_owner))).get();
+
+    return rows
+        .map(
+          (row) => ExerciseTemplate(
+            id: row.id,
+            name: row.name,
+            normalizedName: row.normalizedName,
+            category: row.category,
+            prRepCount: row.prRepCount,
+            createdAt: row.createdAt,
+            updatedAt: row.updatedAt,
+            deletedAt: row.deletedAt,
+          ),
+        )
+        .toList();
+  }
+
+  @override
+  Future<void> replaceSyncedTemplate(ExerciseTemplate template) async {
+    final existing =
+        await (_db.select(_db.exerciseTemplates)..where(
+              (t) =>
+                  t.ownerId.equals(_owner) &
+                  t.normalizedName.equals(template.normalizedName),
+            ))
+            .getSingleOrNull();
+
+    if (existing == null) {
+      await _db
+          .into(_db.exerciseTemplates)
+          .insert(
+            ExerciseTemplatesCompanion.insert(
+              id: template.id,
+              ownerId: Value(_owner),
+              name: template.name,
+              normalizedName: template.normalizedName,
+              category: Value(template.category),
+              prRepCount: Value(template.prRepCount),
+              createdAt: template.createdAt,
+              updatedAt: template.updatedAt,
+              deletedAt: Value(template.deletedAt),
+            ),
+          );
+      return;
+    }
+
+    await (_db.update(
+      _db.exerciseTemplates,
+    )..where((t) => t.id.equals(existing.id) & t.ownerId.equals(_owner))).write(
+      ExerciseTemplatesCompanion(
+        name: Value(template.name),
+        category: Value(template.category),
+        prRepCount: Value(template.prRepCount),
+        updatedAt: Value(template.updatedAt),
+        deletedAt: Value(template.deletedAt),
+      ),
+    );
+  }
+
+  @override
+  Future<List<ManualPrSyncRecord>> loadManualPrsForSync() async {
+    final query = _db.select(_db.exercisePrs).join([
+      innerJoin(
+        _db.exerciseTemplates,
+        _db.exerciseTemplates.id.equalsExp(_db.exercisePrs.templateId),
+      ),
+    ])..where(_db.exercisePrs.ownerId.equals(_owner));
+
+    final rows = await query.get();
+    return rows.map((row) {
+      final pr = row.readTable(_db.exercisePrs);
+      final template = row.readTable(_db.exerciseTemplates);
+      return ManualPrSyncRecord(
+        id: pr.id,
+        exerciseName: template.name,
+        normalizedName: template.normalizedName,
+        repCount: pr.repCount,
+        weight: pr.weight,
+        date: pr.date,
+        updatedAt: pr.updatedAt ?? pr.date,
+        deletedAt: pr.deletedAt,
+      );
+    }).toList();
+  }
+
+  @override
+  Future<void> replaceSyncedManualPr(ManualPrSyncRecord pr) async {
+    final templateId = await resolveExerciseTemplate(
+      _db,
+      ownerId: _owner,
+      name: pr.exerciseName,
+      restoreDeleted: false,
+    );
+
+    final existing =
+        await (_db.select(_db.exercisePrs)
+              ..where((p) => p.id.equals(pr.id) & p.ownerId.equals(_owner)))
+            .getSingleOrNull();
+
+    if (existing == null) {
+      await _db
+          .into(_db.exercisePrs)
+          .insert(
+            ExercisePrsCompanion.insert(
+              id: pr.id,
+              ownerId: Value(_owner),
+              templateId: templateId,
+              repCount: pr.repCount,
+              weight: pr.weight,
+              date: pr.date,
+              updatedAt: Value(pr.updatedAt),
+              deletedAt: Value(pr.deletedAt),
+            ),
+          );
+      return;
+    }
+
+    await (_db.update(
+      _db.exercisePrs,
+    )..where((p) => p.id.equals(pr.id) & p.ownerId.equals(_owner))).write(
+      ExercisePrsCompanion(
+        templateId: Value(templateId),
+        repCount: Value(pr.repCount),
+        weight: Value(pr.weight),
+        date: Value(pr.date),
+        updatedAt: Value(pr.updatedAt),
+        deletedAt: Value(pr.deletedAt),
+      ),
+    );
   }
 
   @override

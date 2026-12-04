@@ -300,6 +300,11 @@ void main() {
       'Push day',
     );
 
+    await tester.tap(find.byKey(const Key('routine-visibility-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Friends').last);
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byKey(const Key('add-routine-exercise-button')));
     await tester.pumpAndSettle();
 
@@ -364,6 +369,7 @@ void main() {
 
     final savedRoutine = (await routineRepository.loadRoutines()).single;
     expect(savedRoutine.name, 'Push day');
+    expect(savedRoutine.visibility, ContentVisibility.friends);
     expect(savedRoutine.exercises.single.name, 'Barbell Bench Press');
     expect(savedRoutine.exercises.single.setCount, 2);
 
@@ -1006,7 +1012,10 @@ void main() {
 
     expect(find.byKey(const Key('sync-section')), findsOneWidget);
     expect(
-      find.text('Sign in to sync completed workouts', skipOffstage: false),
+      find.text(
+        'Sign in to sync workouts, routines and exercises',
+        skipOffstage: false,
+      ),
       findsOneWidget,
     );
     expect(
@@ -1494,6 +1503,7 @@ void main() {
             showDetails: false,
           ),
         ],
+        routines: const [],
       ),
     );
 
@@ -1524,6 +1534,93 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Push day'), findsOneWidget);
+  });
+
+  testWidgets('friend profile shows shared routines and copies one', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository(
+      user: const AuthUser(id: 'user-1', email: 'friends@example.com'),
+    );
+    addTearDown(auth.dispose);
+    final friends = FakeFriendsRepository(
+      friends: const [
+        FriendUser(
+          id: 'user-2',
+          displayName: 'Jane Roe',
+          username: 'jane',
+          status: FriendshipStatus.accepted,
+          friendshipId: 'friendship-2',
+        ),
+      ],
+    );
+    final content = FakeProfileContentRepository(
+      member: MemberProfile(
+        id: 'user-2',
+        displayName: 'Jane Roe',
+        username: 'jane',
+        avatarUrl: null,
+        bio: '',
+        personalRecords: const [],
+        recentWorkouts: const [],
+        routines: [
+          MemberRoutine(
+            id: 'routine-1',
+            name: 'Jane Push',
+            updatedAt: DateTime(2026, 12, 4),
+            exercises: const [
+              MemberRoutineExercise(name: 'Bench Press', setCount: 3),
+              MemberRoutineExercise(name: 'Dips', setCount: 2),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    final database = await pumpApp(
+      tester,
+      authRepository: auth,
+      friendsRepository: friends,
+      profileContentRepository: content,
+    );
+
+    await tester.tap(find.byKey(const Key('profile-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile-friends-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('@jane').first);
+    await tester.pumpAndSettle();
+
+    final routineTile = find.byKey(const ValueKey('member-routine-routine-1'));
+    await tester.ensureVisible(routineTile);
+    await tester.pumpAndSettle();
+    await tester.tap(routineTile);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bench Press'), findsOneWidget);
+    expect(find.text('3 sets'), findsOneWidget);
+
+    final copyButton = find.byKey(const ValueKey('copy-routine-routine-1'));
+    await tester.ensureVisible(copyButton);
+    await tester.pumpAndSettle();
+    await tester.tap(copyButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Copied "Jane Push"'), findsOneWidget);
+
+    final copied = await database.select(database.routines).get();
+    expect(copied, hasLength(1));
+    expect(copied.single.name, 'Jane Push');
+    expect(copied.single.visibility, 'private');
+
+    final copiedExercises = await database
+        .select(database.routineExercises)
+        .get();
+    expect(copiedExercises.map((e) => e.name).toList(), [
+      'Bench Press',
+      'Dips',
+    ]);
+    expect(copiedExercises.map((e) => e.setCount).toList(), [3, 2]);
   });
 
   testWidgets('friend profile respects per-workout detail sharing', (
@@ -1585,6 +1682,7 @@ void main() {
             showDetails: true,
           ),
         ],
+        routines: const [],
       ),
       detail: detail,
     );

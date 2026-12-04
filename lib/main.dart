@@ -63,6 +63,7 @@ void main() async {
           workouts: repository,
           settings: settingsRepository,
           statistics: statisticsRepository,
+          routines: routineRepository,
           account: accountScope,
         )
       : const NoopSyncRepository();

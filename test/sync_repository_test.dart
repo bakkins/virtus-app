@@ -14,7 +14,7 @@ void main() {
         isA<SyncFailure>().having(
           (error) => error.message,
           'message',
-          'Sign in to sync workouts.',
+          'Sign in to sync your data.',
         ),
       ),
     );
@@ -43,7 +43,7 @@ void main() {
     );
     expect(
       syncErrorMessage(Exception('something else')),
-      'Could not sync workouts. Please try again.',
+      'Could not sync your data. Please try again.',
     );
   });
 

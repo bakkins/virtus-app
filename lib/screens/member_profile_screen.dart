@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:virtus_app/models/routine.dart';
+import 'package:virtus_app/models/visibility.dart';
 import 'package:virtus_app/repositories/profile_content_repository.dart';
+import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/screens/history_detail_screen.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
 import 'package:virtus_app/widgets/common/app_card.dart';
@@ -10,11 +13,13 @@ class MemberProfileScreen extends StatefulWidget {
     super.key,
     required this.userId,
     required this.repository,
+    this.routineRepository,
     this.fallbackName = '',
   });
 
   final String userId;
   final ProfileContentRepository repository;
+  final RoutineRepository? routineRepository;
   final String fallbackName;
 
   @override
@@ -26,6 +31,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
     widget.userId,
   );
   bool _loadingDetail = false;
+  String? _copyingRoutineId;
 
   Future<void> _refresh() async {
     setState(() {
@@ -62,6 +68,36 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
       );
     } finally {
       if (mounted) setState(() => _loadingDetail = false);
+    }
+  }
+
+  Future<void> _copyRoutine(MemberRoutine routine) async {
+    final repository = widget.routineRepository;
+    if (repository == null || _copyingRoutineId != null) return;
+
+    setState(() => _copyingRoutineId = routine.id);
+    try {
+      await repository.saveRoutine(
+        Routine(
+          name: routine.name,
+          visibility: ContentVisibility.private,
+          exercises: [
+            for (final exercise in routine.exercises)
+              RoutineExercise(name: exercise.name, setCount: exercise.setCount),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Copied "${routine.name}"')));
+    } on Object {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not copy this routine')),
+      );
+    } finally {
+      if (mounted) setState(() => _copyingRoutineId = null);
     }
   }
 
@@ -146,6 +182,23 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
                     _WorkoutCard(
                       workout: workout,
                       onTap: () => _openWorkout(workout),
+                    ),
+                SizedBox(height: tokens.spacing.lg),
+                const SectionTitle(
+                  'Shared routines',
+                  style: SectionTitleStyle.compact,
+                ),
+                SizedBox(height: tokens.spacing.sm),
+                if (profile.routines.isEmpty)
+                  const Text('No routines shared yet')
+                else
+                  for (final routine in profile.routines)
+                    _RoutineCard(
+                      routine: routine,
+                      copying: _copyingRoutineId == routine.id,
+                      onCopy: widget.routineRepository == null
+                          ? null
+                          : () => _copyRoutine(routine),
                     ),
               ],
             ),
@@ -295,6 +348,72 @@ class _WorkoutCard extends StatelessWidget {
             ? const Icon(Icons.chevron_right)
             : const Icon(Icons.lock_outline, size: 18),
         onTap: onTap,
+      ),
+    );
+  }
+}
+
+class _RoutineCard extends StatelessWidget {
+  const _RoutineCard({
+    required this.routine,
+    required this.copying,
+    required this.onCopy,
+  });
+
+  final MemberRoutine routine;
+  final bool copying;
+  final VoidCallback? onCopy;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.zero,
+      child: ExpansionTile(
+        key: ValueKey('member-routine-${routine.id}'),
+        shape: const Border(),
+        collapsedShape: const Border(),
+        title: Text(routine.name),
+        subtitle: Text('${routine.exerciseCount} exercises'),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        children: [
+          for (final exercise in routine.exercises)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      exercise.name,
+                      style: TextStyle(color: scheme.onSurfaceVariant),
+                    ),
+                  ),
+                  Text(
+                    '${exercise.setCount} sets',
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+          if (onCopy != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.tonalIcon(
+                key: ValueKey('copy-routine-${routine.id}'),
+                onPressed: copying ? null : onCopy,
+                icon: copying
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.copy),
+                label: Text(copying ? 'Copying' : 'Copy'),
+              ),
+            ),
+        ],
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:virtus_app/models/activity.dart';
 import 'package:virtus_app/models/friendship.dart';
 import 'package:virtus_app/repositories/activity_repository.dart';
 import 'package:virtus_app/repositories/profile_content_repository.dart';
+import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/screens/history_detail_screen.dart';
 import 'package:virtus_app/screens/member_profile_screen.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
@@ -14,10 +15,12 @@ class ActivityFeedScreen extends StatefulWidget {
     super.key,
     required this.repository,
     this.profileContentRepository = const NoopProfileContentRepository(),
+    this.routineRepository,
   });
 
   final ActivityRepository repository;
   final ProfileContentRepository profileContentRepository;
+  final RoutineRepository? routineRepository;
 
   @override
   State<ActivityFeedScreen> createState() => _ActivityFeedScreenState();
@@ -137,6 +140,7 @@ class _ActivityFeedScreenState extends State<ActivityFeedScreen> {
         builder: (_) => MemberProfileScreen(
           userId: actor.id,
           repository: widget.profileContentRepository,
+          routineRepository: widget.routineRepository,
           fallbackName: actor.displayName,
         ),
       ),

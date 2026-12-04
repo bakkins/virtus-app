@@ -90,6 +90,7 @@ class Routines extends Table {
   TextColumn get id => text()();
   TextColumn get ownerId => text().withDefault(const Constant(localOwnerId))();
   TextColumn get name => text()();
+  TextColumn get visibility => text().withDefault(const Constant('private'))();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
@@ -128,6 +129,8 @@ class ExercisePrs extends Table {
   IntColumn get repCount => integer()();
   RealColumn get weight => real()();
   DateTimeColumn get date => dateTime()();
+  DateTimeColumn get updatedAt => dateTime().nullable()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -149,7 +152,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _open());
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -210,6 +213,14 @@ class AppDatabase extends _$AppDatabase {
           "UPDATE app_settings SET key = 'last_sync_at:$localOwnerId' "
           "WHERE key = 'last_sync_at'",
         );
+      }
+      if (from < 7) {
+        await m.addColumn(exercisePrs, exercisePrs.updatedAt);
+        await m.addColumn(exercisePrs, exercisePrs.deletedAt);
+        await customStatement('UPDATE exercise_prs SET updated_at = date');
+      }
+      if (from < 8) {
+        await m.addColumn(routines, routines.visibility);
       }
     },
   );

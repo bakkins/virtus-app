@@ -2248,6 +2248,18 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _visibilityMeta = const VerificationMeta(
+    'visibility',
+  );
+  @override
+  late final GeneratedColumn<String> visibility = GeneratedColumn<String>(
+    'visibility',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('private'),
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -2286,6 +2298,7 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
     id,
     ownerId,
     name,
+    visibility,
     createdAt,
     updatedAt,
     deletedAt,
@@ -2320,6 +2333,12 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
       );
     } else if (isInserting) {
       context.missing(_nameMeta);
+    }
+    if (data.containsKey('visibility')) {
+      context.handle(
+        _visibilityMeta,
+        visibility.isAcceptableOrUnknown(data['visibility']!, _visibilityMeta),
+      );
     }
     if (data.containsKey('created_at')) {
       context.handle(
@@ -2364,6 +2383,10 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       )!,
+      visibility: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}visibility'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -2389,6 +2412,7 @@ class Routine extends DataClass implements Insertable<Routine> {
   final String id;
   final String ownerId;
   final String name;
+  final String visibility;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -2396,6 +2420,7 @@ class Routine extends DataClass implements Insertable<Routine> {
     required this.id,
     required this.ownerId,
     required this.name,
+    required this.visibility,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -2406,6 +2431,7 @@ class Routine extends DataClass implements Insertable<Routine> {
     map['id'] = Variable<String>(id);
     map['owner_id'] = Variable<String>(ownerId);
     map['name'] = Variable<String>(name);
+    map['visibility'] = Variable<String>(visibility);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
@@ -2419,6 +2445,7 @@ class Routine extends DataClass implements Insertable<Routine> {
       id: Value(id),
       ownerId: Value(ownerId),
       name: Value(name),
+      visibility: Value(visibility),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
@@ -2436,6 +2463,7 @@ class Routine extends DataClass implements Insertable<Routine> {
       id: serializer.fromJson<String>(json['id']),
       ownerId: serializer.fromJson<String>(json['ownerId']),
       name: serializer.fromJson<String>(json['name']),
+      visibility: serializer.fromJson<String>(json['visibility']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
@@ -2448,6 +2476,7 @@ class Routine extends DataClass implements Insertable<Routine> {
       'id': serializer.toJson<String>(id),
       'ownerId': serializer.toJson<String>(ownerId),
       'name': serializer.toJson<String>(name),
+      'visibility': serializer.toJson<String>(visibility),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
@@ -2458,6 +2487,7 @@ class Routine extends DataClass implements Insertable<Routine> {
     String? id,
     String? ownerId,
     String? name,
+    String? visibility,
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
@@ -2465,6 +2495,7 @@ class Routine extends DataClass implements Insertable<Routine> {
     id: id ?? this.id,
     ownerId: ownerId ?? this.ownerId,
     name: name ?? this.name,
+    visibility: visibility ?? this.visibility,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -2474,6 +2505,9 @@ class Routine extends DataClass implements Insertable<Routine> {
       id: data.id.present ? data.id.value : this.id,
       ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
       name: data.name.present ? data.name.value : this.name,
+      visibility: data.visibility.present
+          ? data.visibility.value
+          : this.visibility,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -2486,6 +2520,7 @@ class Routine extends DataClass implements Insertable<Routine> {
           ..write('id: $id, ')
           ..write('ownerId: $ownerId, ')
           ..write('name: $name, ')
+          ..write('visibility: $visibility, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -2494,8 +2529,15 @@ class Routine extends DataClass implements Insertable<Routine> {
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, ownerId, name, createdAt, updatedAt, deletedAt);
+  int get hashCode => Object.hash(
+    id,
+    ownerId,
+    name,
+    visibility,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2503,6 +2545,7 @@ class Routine extends DataClass implements Insertable<Routine> {
           other.id == this.id &&
           other.ownerId == this.ownerId &&
           other.name == this.name &&
+          other.visibility == this.visibility &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -2512,6 +2555,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
   final Value<String> id;
   final Value<String> ownerId;
   final Value<String> name;
+  final Value<String> visibility;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
@@ -2520,6 +2564,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     this.id = const Value.absent(),
     this.ownerId = const Value.absent(),
     this.name = const Value.absent(),
+    this.visibility = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -2529,6 +2574,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     required String id,
     this.ownerId = const Value.absent(),
     required String name,
+    this.visibility = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.deletedAt = const Value.absent(),
@@ -2541,6 +2587,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     Expression<String>? id,
     Expression<String>? ownerId,
     Expression<String>? name,
+    Expression<String>? visibility,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
@@ -2550,6 +2597,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
       if (id != null) 'id': id,
       if (ownerId != null) 'owner_id': ownerId,
       if (name != null) 'name': name,
+      if (visibility != null) 'visibility': visibility,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -2561,6 +2609,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     Value<String>? id,
     Value<String>? ownerId,
     Value<String>? name,
+    Value<String>? visibility,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
@@ -2570,6 +2619,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
       id: id ?? this.id,
       ownerId: ownerId ?? this.ownerId,
       name: name ?? this.name,
+      visibility: visibility ?? this.visibility,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -2588,6 +2638,9 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
+    }
+    if (visibility.present) {
+      map['visibility'] = Variable<String>(visibility.value);
     }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
@@ -2610,6 +2663,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
           ..write('id: $id, ')
           ..write('ownerId: $ownerId, ')
           ..write('name: $name, ')
+          ..write('visibility: $visibility, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -3104,6 +3158,28 @@ class $ExercisePrsTable extends ExercisePrs
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3112,6 +3188,8 @@ class $ExercisePrsTable extends ExercisePrs
     repCount,
     weight,
     date,
+    updatedAt,
+    deletedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3168,6 +3246,18 @@ class $ExercisePrsTable extends ExercisePrs
     } else if (isInserting) {
       context.missing(_dateMeta);
     }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -3201,6 +3291,14 @@ class $ExercisePrsTable extends ExercisePrs
         DriftSqlType.dateTime,
         data['${effectivePrefix}date'],
       )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      ),
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
     );
   }
 
@@ -3217,6 +3315,8 @@ class ExercisePr extends DataClass implements Insertable<ExercisePr> {
   final int repCount;
   final double weight;
   final DateTime date;
+  final DateTime? updatedAt;
+  final DateTime? deletedAt;
   const ExercisePr({
     required this.id,
     required this.ownerId,
@@ -3224,6 +3324,8 @@ class ExercisePr extends DataClass implements Insertable<ExercisePr> {
     required this.repCount,
     required this.weight,
     required this.date,
+    this.updatedAt,
+    this.deletedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3234,6 +3336,12 @@ class ExercisePr extends DataClass implements Insertable<ExercisePr> {
     map['rep_count'] = Variable<int>(repCount);
     map['weight'] = Variable<double>(weight);
     map['date'] = Variable<DateTime>(date);
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<DateTime>(updatedAt);
+    }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
     return map;
   }
 
@@ -3245,6 +3353,12 @@ class ExercisePr extends DataClass implements Insertable<ExercisePr> {
       repCount: Value(repCount),
       weight: Value(weight),
       date: Value(date),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
     );
   }
 
@@ -3260,6 +3374,8 @@ class ExercisePr extends DataClass implements Insertable<ExercisePr> {
       repCount: serializer.fromJson<int>(json['repCount']),
       weight: serializer.fromJson<double>(json['weight']),
       date: serializer.fromJson<DateTime>(json['date']),
+      updatedAt: serializer.fromJson<DateTime?>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
     );
   }
   @override
@@ -3272,6 +3388,8 @@ class ExercisePr extends DataClass implements Insertable<ExercisePr> {
       'repCount': serializer.toJson<int>(repCount),
       'weight': serializer.toJson<double>(weight),
       'date': serializer.toJson<DateTime>(date),
+      'updatedAt': serializer.toJson<DateTime?>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
     };
   }
 
@@ -3282,6 +3400,8 @@ class ExercisePr extends DataClass implements Insertable<ExercisePr> {
     int? repCount,
     double? weight,
     DateTime? date,
+    Value<DateTime?> updatedAt = const Value.absent(),
+    Value<DateTime?> deletedAt = const Value.absent(),
   }) => ExercisePr(
     id: id ?? this.id,
     ownerId: ownerId ?? this.ownerId,
@@ -3289,6 +3409,8 @@ class ExercisePr extends DataClass implements Insertable<ExercisePr> {
     repCount: repCount ?? this.repCount,
     weight: weight ?? this.weight,
     date: date ?? this.date,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
   ExercisePr copyWithCompanion(ExercisePrsCompanion data) {
     return ExercisePr(
@@ -3300,6 +3422,8 @@ class ExercisePr extends DataClass implements Insertable<ExercisePr> {
       repCount: data.repCount.present ? data.repCount.value : this.repCount,
       weight: data.weight.present ? data.weight.value : this.weight,
       date: data.date.present ? data.date.value : this.date,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
 
@@ -3311,14 +3435,24 @@ class ExercisePr extends DataClass implements Insertable<ExercisePr> {
           ..write('templateId: $templateId, ')
           ..write('repCount: $repCount, ')
           ..write('weight: $weight, ')
-          ..write('date: $date')
+          ..write('date: $date, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, ownerId, templateId, repCount, weight, date);
+  int get hashCode => Object.hash(
+    id,
+    ownerId,
+    templateId,
+    repCount,
+    weight,
+    date,
+    updatedAt,
+    deletedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3328,7 +3462,9 @@ class ExercisePr extends DataClass implements Insertable<ExercisePr> {
           other.templateId == this.templateId &&
           other.repCount == this.repCount &&
           other.weight == this.weight &&
-          other.date == this.date);
+          other.date == this.date &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
 }
 
 class ExercisePrsCompanion extends UpdateCompanion<ExercisePr> {
@@ -3338,6 +3474,8 @@ class ExercisePrsCompanion extends UpdateCompanion<ExercisePr> {
   final Value<int> repCount;
   final Value<double> weight;
   final Value<DateTime> date;
+  final Value<DateTime?> updatedAt;
+  final Value<DateTime?> deletedAt;
   final Value<int> rowid;
   const ExercisePrsCompanion({
     this.id = const Value.absent(),
@@ -3346,6 +3484,8 @@ class ExercisePrsCompanion extends UpdateCompanion<ExercisePr> {
     this.repCount = const Value.absent(),
     this.weight = const Value.absent(),
     this.date = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ExercisePrsCompanion.insert({
@@ -3355,6 +3495,8 @@ class ExercisePrsCompanion extends UpdateCompanion<ExercisePr> {
     required int repCount,
     required double weight,
     required DateTime date,
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        templateId = Value(templateId),
@@ -3368,6 +3510,8 @@ class ExercisePrsCompanion extends UpdateCompanion<ExercisePr> {
     Expression<int>? repCount,
     Expression<double>? weight,
     Expression<DateTime>? date,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3377,6 +3521,8 @@ class ExercisePrsCompanion extends UpdateCompanion<ExercisePr> {
       if (repCount != null) 'rep_count': repCount,
       if (weight != null) 'weight': weight,
       if (date != null) 'date': date,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3388,6 +3534,8 @@ class ExercisePrsCompanion extends UpdateCompanion<ExercisePr> {
     Value<int>? repCount,
     Value<double>? weight,
     Value<DateTime>? date,
+    Value<DateTime?>? updatedAt,
+    Value<DateTime?>? deletedAt,
     Value<int>? rowid,
   }) {
     return ExercisePrsCompanion(
@@ -3397,6 +3545,8 @@ class ExercisePrsCompanion extends UpdateCompanion<ExercisePr> {
       repCount: repCount ?? this.repCount,
       weight: weight ?? this.weight,
       date: date ?? this.date,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3422,6 +3572,12 @@ class ExercisePrsCompanion extends UpdateCompanion<ExercisePr> {
     if (date.present) {
       map['date'] = Variable<DateTime>(date.value);
     }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3437,6 +3593,8 @@ class ExercisePrsCompanion extends UpdateCompanion<ExercisePr> {
           ..write('repCount: $repCount, ')
           ..write('weight: $weight, ')
           ..write('date: $date, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5568,6 +5726,7 @@ typedef $$RoutinesTableCreateCompanionBuilder =
       required String id,
       Value<String> ownerId,
       required String name,
+      Value<String> visibility,
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<DateTime?> deletedAt,
@@ -5578,6 +5737,7 @@ typedef $$RoutinesTableUpdateCompanionBuilder =
       Value<String> id,
       Value<String> ownerId,
       Value<String> name,
+      Value<String> visibility,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
@@ -5630,6 +5790,11 @@ class $$RoutinesTableFilterComposer
 
   ColumnFilters<String> get name => $composableBuilder(
     column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get visibility => $composableBuilder(
+    column: $table.visibility,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5698,6 +5863,11 @@ class $$RoutinesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -5731,6 +5901,11 @@ class $$RoutinesTableAnnotationComposer
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get visibility => $composableBuilder(
+    column: $table.visibility,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -5798,6 +5973,7 @@ class $$RoutinesTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<String> ownerId = const Value.absent(),
                 Value<String> name = const Value.absent(),
+                Value<String> visibility = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -5806,6 +5982,7 @@ class $$RoutinesTableTableManager
                 id: id,
                 ownerId: ownerId,
                 name: name,
+                visibility: visibility,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -5816,6 +5993,7 @@ class $$RoutinesTableTableManager
                 required String id,
                 Value<String> ownerId = const Value.absent(),
                 required String name,
+                Value<String> visibility = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -5824,6 +6002,7 @@ class $$RoutinesTableTableManager
                 id: id,
                 ownerId: ownerId,
                 name: name,
+                visibility: visibility,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -6330,6 +6509,8 @@ typedef $$ExercisePrsTableCreateCompanionBuilder =
       required int repCount,
       required double weight,
       required DateTime date,
+      Value<DateTime?> updatedAt,
+      Value<DateTime?> deletedAt,
       Value<int> rowid,
     });
 typedef $$ExercisePrsTableUpdateCompanionBuilder =
@@ -6340,6 +6521,8 @@ typedef $$ExercisePrsTableUpdateCompanionBuilder =
       Value<int> repCount,
       Value<double> weight,
       Value<DateTime> date,
+      Value<DateTime?> updatedAt,
+      Value<DateTime?> deletedAt,
       Value<int> rowid,
     });
 
@@ -6397,6 +6580,16 @@ class $$ExercisePrsTableFilterComposer
 
   ColumnFilters<DateTime> get date => $composableBuilder(
     column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6458,6 +6651,16 @@ class $$ExercisePrsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ExerciseTemplatesTableOrderingComposer get templateId {
     final $$ExerciseTemplatesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -6505,6 +6708,12 @@ class $$ExercisePrsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get date =>
       $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 
   $$ExerciseTemplatesTableAnnotationComposer get templateId {
     final $$ExerciseTemplatesTableAnnotationComposer composer =
@@ -6565,6 +6774,8 @@ class $$ExercisePrsTableTableManager
                 Value<int> repCount = const Value.absent(),
                 Value<double> weight = const Value.absent(),
                 Value<DateTime> date = const Value.absent(),
+                Value<DateTime?> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExercisePrsCompanion(
                 id: id,
@@ -6573,6 +6784,8 @@ class $$ExercisePrsTableTableManager
                 repCount: repCount,
                 weight: weight,
                 date: date,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -6583,6 +6796,8 @@ class $$ExercisePrsTableTableManager
                 required int repCount,
                 required double weight,
                 required DateTime date,
+                Value<DateTime?> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExercisePrsCompanion.insert(
                 id: id,
@@ -6591,6 +6806,8 @@ class $$ExercisePrsTableTableManager
                 repCount: repCount,
                 weight: weight,
                 date: date,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

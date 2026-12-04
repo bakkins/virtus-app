@@ -1,4 +1,5 @@
 import 'package:uuid/uuid.dart';
+import 'package:virtus_app/models/visibility.dart';
 
 class RoutineExercise {
   RoutineExercise({
@@ -20,6 +21,8 @@ class Routine {
     required this.name,
     DateTime? createdAt,
     DateTime? updatedAt,
+    this.deletedAt,
+    this.visibility = ContentVisibility.private,
     required this.exercises,
   }) : id = id ?? const Uuid().v4(),
        createdAt = createdAt ?? DateTime.now(),
@@ -29,5 +32,7 @@ class Routine {
   String name;
   final DateTime createdAt;
   DateTime updatedAt;
+  final DateTime? deletedAt;
+  ContentVisibility visibility;
   List<RoutineExercise> exercises;
 }

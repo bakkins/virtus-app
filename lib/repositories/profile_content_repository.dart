@@ -93,6 +93,45 @@ class MemberWorkoutSummary {
       );
 }
 
+class MemberRoutineExercise {
+  const MemberRoutineExercise({required this.name, required this.setCount});
+
+  final String name;
+  final int setCount;
+
+  factory MemberRoutineExercise.fromMap(Map<String, dynamic> map) =>
+      MemberRoutineExercise(
+        name: map['name'] as String? ?? '',
+        setCount: (map['set_count'] as num?)?.toInt() ?? 1,
+      );
+}
+
+class MemberRoutine {
+  const MemberRoutine({
+    required this.id,
+    required this.name,
+    required this.updatedAt,
+    required this.exercises,
+  });
+
+  final String id;
+  final String name;
+  final DateTime updatedAt;
+  final List<MemberRoutineExercise> exercises;
+
+  int get exerciseCount => exercises.length;
+
+  factory MemberRoutine.fromMap(
+    Map<String, dynamic> map,
+    List<MemberRoutineExercise> exercises,
+  ) => MemberRoutine(
+    id: map['id'] as String,
+    name: map['name'] as String? ?? 'Routine',
+    updatedAt: _parseDate(map['updated_at']) ?? DateTime.now(),
+    exercises: exercises,
+  );
+}
+
 class MemberProfile {
   const MemberProfile({
     required this.id,
@@ -102,6 +141,7 @@ class MemberProfile {
     required this.bio,
     required this.personalRecords,
     required this.recentWorkouts,
+    required this.routines,
   });
 
   final String id;
@@ -111,6 +151,7 @@ class MemberProfile {
   final String bio;
   final List<MemberPersonalRecord> personalRecords;
   final List<MemberWorkoutSummary> recentWorkouts;
+  final List<MemberRoutine> routines;
 
   String get handle =>
       username == null || username!.isEmpty ? displayName : '@$username';
@@ -187,6 +228,42 @@ class SupabaseProfileContentRepository implements ProfileContentRepository {
         .order('date', ascending: false)
         .limit(10);
 
+    final routineRows = await _client
+        .from('routines')
+        .select('id,name,updated_at')
+        .eq('user_id', userId)
+        .isFilter('deleted_at', null)
+        .order('updated_at', ascending: false)
+        .limit(10);
+    final routineIds = [
+      for (final row in routineRows)
+        (Map<String, dynamic>.from(row as Map))['id'] as String,
+    ];
+    final exercisesByRoutine = <String, List<MemberRoutineExercise>>{};
+    if (routineIds.isNotEmpty) {
+      final exerciseRows = await _client
+          .from('routine_exercises')
+          .select()
+          .inFilter('routine_id', routineIds)
+          .order('position');
+      for (final row in exerciseRows) {
+        final map = Map<String, dynamic>.from(row as Map);
+        final routineId = map['routine_id'] as String;
+        exercisesByRoutine
+            .putIfAbsent(routineId, () => [])
+            .add(MemberRoutineExercise.fromMap(map));
+      }
+    }
+
+    final routines = <MemberRoutine>[];
+    for (final routine in routineRows) {
+      final map = Map<String, dynamic>.from(routine as Map);
+      final routineId = map['id'] as String;
+      routines.add(
+        MemberRoutine.fromMap(map, exercisesByRoutine[routineId] ?? const []),
+      );
+    }
+
     return MemberProfile(
       id: profile['id'] as String,
       displayName: profile['display_name'] as String? ?? '',
@@ -203,6 +280,7 @@ class SupabaseProfileContentRepository implements ProfileContentRepository {
             Map<String, dynamic>.from(workout as Map),
           ),
       ],
+      routines: routines,
     );
   }
 

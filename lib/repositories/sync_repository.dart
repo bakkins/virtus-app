@@ -40,7 +40,7 @@ class NoopSyncRepository implements SyncRepository {
 
   @override
   Future<SyncResult> syncNow() {
-    throw const SyncFailure('Sign in to sync workouts.');
+    throw const SyncFailure('Sign in to sync your data.');
   }
 }
 
@@ -54,5 +54,5 @@ String syncErrorMessage(Object error) {
       message.contains('socket')) {
     return 'Cannot reach the server. Check your connection and Supabase config.';
   }
-  return 'Could not sync workouts. Please try again.';
+  return 'Could not sync your data. Please try again.';
 }

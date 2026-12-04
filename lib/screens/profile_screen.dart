@@ -9,6 +9,7 @@ import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/repositories/friends_repository.dart';
 import 'package:virtus_app/repositories/profile_content_repository.dart';
 import 'package:virtus_app/repositories/profile_repository.dart';
+import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/screens/friends_screen.dart';
 import 'package:virtus_app/services/image_picker_service.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
@@ -23,6 +24,7 @@ class ProfileScreen extends StatefulWidget {
     required this.imagePicker,
     this.friendsRepository = const NoopFriendsRepository(),
     this.profileContentRepository = const NoopProfileContentRepository(),
+    this.routineRepository,
   });
 
   final ProfileRepository profileRepository;
@@ -30,6 +32,7 @@ class ProfileScreen extends StatefulWidget {
   final ImagePickerService imagePicker;
   final FriendsRepository friendsRepository;
   final ProfileContentRepository profileContentRepository;
+  final RoutineRepository? routineRepository;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -168,6 +171,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         builder: (_) => FriendsScreen(
           repository: widget.friendsRepository,
           profileContentRepository: widget.profileContentRepository,
+          routineRepository: widget.routineRepository,
         ),
       ),
     );
