@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:virtus_app/models/weekly_goals.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
+import 'package:virtus_app/repositories/friends_repository.dart';
+import 'package:virtus_app/repositories/profile_content_repository.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
 import 'package:virtus_app/repositories/sync_repository.dart';
+import 'package:virtus_app/screens/friends_screen.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
 import 'package:virtus_app/widgets/account_section.dart';
 import 'package:virtus_app/widgets/common/section_title.dart';
@@ -14,6 +17,8 @@ class SettingsScreen extends StatefulWidget {
     required this.repository,
     required this.authRepository,
     this.syncRepository = const NoopSyncRepository(),
+    this.friendsRepository = const NoopFriendsRepository(),
+    this.profileContentRepository = const NoopProfileContentRepository(),
     required this.onGoalsSaved,
     required this.themeMode,
     required this.onThemeModeChanged,
@@ -22,6 +27,8 @@ class SettingsScreen extends StatefulWidget {
   final SettingsRepository repository;
   final AuthRepository authRepository;
   final SyncRepository syncRepository;
+  final FriendsRepository friendsRepository;
+  final ProfileContentRepository profileContentRepository;
   final VoidCallback onGoalsSaved;
   final ThemeMode themeMode;
   final Future<void> Function(ThemeMode) onThemeModeChanged;
@@ -80,6 +87,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ThemeMode.light => Icons.light_mode,
     ThemeMode.dark => Icons.dark_mode,
   };
+
+  Future<void> _openFriends() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => FriendsScreen(
+          repository: widget.friendsRepository,
+          profileContentRepository: widget.profileContentRepository,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -151,13 +169,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           syncRepository: widget.syncRepository,
         ),
         SizedBox(height: tokens.spacing.lg),
-        const SectionTitle('Coming soon', style: SectionTitleStyle.compact),
+        const SectionTitle('Social', style: SectionTitleStyle.compact),
         SizedBox(height: tokens.spacing.sm),
-        const ListTile(
-          leading: Icon(Icons.people_outline),
-          title: Text('Friends'),
-          subtitle: Text('Not available offline'),
-          enabled: false,
+        ListTile(
+          key: const Key('settings-friends-button'),
+          leading: const Icon(Icons.people_outline),
+          title: const Text('Friends'),
+          subtitle: const Text('Search, request and manage friends'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: _openFriends,
         ),
       ],
     );

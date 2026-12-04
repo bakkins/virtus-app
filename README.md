@@ -59,7 +59,7 @@ Tap the avatar button in the top bar to edit your profile.
 Social features need Supabase plus a signed-in account. Without either, the app stays local-only.
 
 - A username is 3-20 letters, numbers, or underscores, starts with a letter, and is unique ignoring case (`Lauris` and `lauris` are the same name).
-- Signed-in users can search by username or display name and send friend requests. Friendships are mutual: a request must be accepted before either person sees friend-only content.
+- Signed-in users can search by username or display name and send friend requests. Open **Friends** from your profile or **Settings -> Friends**. Friendships are mutual: a request must be accepted before either person sees friend-only content.
 - Personal records and recent workouts each have their own visibility: **Private** (default), **Friends**, or **Everyone**.
 - Recent workouts show a summary (date, exercise/set counts, volume). Exercise details are a separate switch per workout, so a friend can see that you trained without seeing every set.
 - Use the share icon on a workout's history detail screen to change its visibility or hide details.

@@ -348,6 +348,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 repository: widget.settingsRepository,
                 authRepository: widget.authRepository,
                 syncRepository: widget.syncRepository,
+                friendsRepository: widget.friendsRepository,
+                profileContentRepository: widget.profileContentRepository,
                 onGoalsSaved: _goalsChanged,
                 themeMode: widget.themeMode,
                 onThemeModeChanged: widget.onThemeModeChanged,
