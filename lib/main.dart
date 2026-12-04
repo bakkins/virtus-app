@@ -8,6 +8,7 @@ import 'package:virtus_app/data/local_account.dart';
 import 'package:virtus_app/data/local_owner.dart';
 import 'package:virtus_app/models/auth_user.dart';
 import 'package:virtus_app/models/workout.dart';
+import 'package:virtus_app/repositories/activity_repository.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/repositories/drift_workout_repository.dart';
 import 'package:virtus_app/repositories/friends_repository.dart';
@@ -80,6 +81,9 @@ void main() async {
       config.hasSupabaseConfig
       ? SupabaseProfileContentRepository()
       : const NoopProfileContentRepository();
+  final ActivityRepository activityRepository = config.hasSupabaseConfig
+      ? SupabaseActivityRepository(friendsRepository)
+      : const NoopActivityRepository();
   final ImagePickerService imagePicker = DeviceImagePickerService();
 
   final workout = await repository.loadCurrent();
@@ -95,6 +99,7 @@ void main() async {
       profileRepository: profileRepository,
       friendsRepository: friendsRepository,
       profileContentRepository: profileContentRepository,
+      activityRepository: activityRepository,
       imagePicker: imagePicker,
       initialWorkout: workout,
       accountScope: accountScope,
@@ -114,6 +119,7 @@ class MainApp extends StatefulWidget {
     this.profileRepository = const NoopProfileRepository(),
     this.friendsRepository = const NoopFriendsRepository(),
     this.profileContentRepository = const NoopProfileContentRepository(),
+    this.activityRepository = const NoopActivityRepository(),
     this.imagePicker = const NoopImagePickerService(),
     this.initialWorkout,
     this.accountScope,
@@ -128,6 +134,7 @@ class MainApp extends StatefulWidget {
   final ProfileRepository profileRepository;
   final FriendsRepository friendsRepository;
   final ProfileContentRepository profileContentRepository;
+  final ActivityRepository activityRepository;
   final ImagePickerService imagePicker;
   final Workout? initialWorkout;
   final LocalAccountScope? accountScope;
@@ -205,6 +212,7 @@ class _MainAppState extends State<MainApp> {
         profileRepository: widget.profileRepository,
         friendsRepository: widget.friendsRepository,
         profileContentRepository: widget.profileContentRepository,
+        activityRepository: widget.activityRepository,
         imagePicker: widget.imagePicker,
         initialWorkout: _initialWorkout,
         themeMode: _themeMode,

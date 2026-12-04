@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:virtus_app/models/weekly_goals.dart';
+import 'package:virtus_app/repositories/activity_repository.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/repositories/friends_repository.dart';
 import 'package:virtus_app/repositories/profile_content_repository.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
 import 'package:virtus_app/repositories/sync_repository.dart';
+import 'package:virtus_app/screens/activity_feed_screen.dart';
 import 'package:virtus_app/screens/friends_screen.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
 import 'package:virtus_app/widgets/account_section.dart';
@@ -19,6 +21,7 @@ class SettingsScreen extends StatefulWidget {
     this.syncRepository = const NoopSyncRepository(),
     this.friendsRepository = const NoopFriendsRepository(),
     this.profileContentRepository = const NoopProfileContentRepository(),
+    this.activityRepository = const NoopActivityRepository(),
     required this.onGoalsSaved,
     required this.themeMode,
     required this.onThemeModeChanged,
@@ -29,6 +32,7 @@ class SettingsScreen extends StatefulWidget {
   final SyncRepository syncRepository;
   final FriendsRepository friendsRepository;
   final ProfileContentRepository profileContentRepository;
+  final ActivityRepository activityRepository;
   final VoidCallback onGoalsSaved;
   final ThemeMode themeMode;
   final Future<void> Function(ThemeMode) onThemeModeChanged;
@@ -93,6 +97,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       MaterialPageRoute(
         builder: (_) => FriendsScreen(
           repository: widget.friendsRepository,
+          profileContentRepository: widget.profileContentRepository,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openActivity() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ActivityFeedScreen(
+          repository: widget.activityRepository,
           profileContentRepository: widget.profileContentRepository,
         ),
       ),
@@ -171,6 +186,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         SizedBox(height: tokens.spacing.lg),
         const SectionTitle('Social', style: SectionTitleStyle.compact),
         SizedBox(height: tokens.spacing.sm),
+        ListTile(
+          key: const Key('settings-activity-button'),
+          leading: const Icon(Icons.dynamic_feed_outlined),
+          title: const Text('Activity'),
+          subtitle: const Text('Recent workouts and PRs from friends'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: _openActivity,
+        ),
         ListTile(
           key: const Key('settings-friends-button'),
           leading: const Icon(Icons.people_outline),

@@ -76,3 +76,12 @@ Social features need Supabase plus a signed-in account. Without either, the app 
 - Verify the flow with two local Supabase accounts: sign in as A, send a request to B, accept it as B, then open B's profile from A's friends list.
 
 Workout details are protected by RLS as well as the UI. A workout appears on a profile only when both the profile section visibility and the workout's own visibility allow it, and exercise rows are only readable when **Show exercise details** is enabled.
+
+### Friend activity and likes
+
+Open **Settings -> Activity** to see recent shared workouts and personal records from accepted friends.
+
+- The feed follows the same visibility rules as profiles, so private content is never returned by the server.
+- Each workout can be liked once per account. Tap the heart to like or unlike it.
+- Likes are online-only, like friends and shared profiles. Signed-out users see a sign-in prompt in the activity feed.
+- A workout's summary is shown even when details are hidden. Tapping a workout with details turned off explains that the details are private.

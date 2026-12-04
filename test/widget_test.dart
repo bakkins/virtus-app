@@ -7,6 +7,7 @@ import 'package:virtus_app/data/database.dart' as db;
 import 'package:virtus_app/data/local_account.dart';
 import 'package:virtus_app/main.dart';
 import 'package:virtus_app/models/auth_user.dart';
+import 'package:virtus_app/models/activity.dart';
 import 'package:virtus_app/models/exercise.dart';
 import 'package:virtus_app/models/friendship.dart';
 import 'package:virtus_app/models/user_profile.dart';
@@ -14,6 +15,7 @@ import 'package:virtus_app/repositories/profile_content_repository.dart';
 import 'package:virtus_app/models/visibility.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/models/workout_set.dart';
+import 'package:virtus_app/repositories/activity_repository.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/repositories/drift_workout_repository.dart';
 import 'package:virtus_app/repositories/friends_repository.dart';
@@ -26,6 +28,7 @@ import 'package:virtus_app/screens/history_grouping.dart';
 import 'package:virtus_app/services/image_picker_service.dart';
 import 'package:virtus_app/widgets/today_plan_card.dart';
 import 'fakes/fake_auth_repository.dart';
+import 'fakes/fake_activity_repository.dart';
 import 'fakes/fake_friends_repository.dart';
 import 'fakes/fake_image_picker_service.dart';
 import 'fakes/fake_profile_content_repository.dart';
@@ -40,6 +43,7 @@ void main() {
     ProfileRepository? profileRepository,
     FriendsRepository? friendsRepository,
     ProfileContentRepository? profileContentRepository,
+    ActivityRepository? activityRepository,
     ImagePickerService? imagePicker,
     db.AppDatabase? existingDatabase,
     LocalAccountScope? accountScope,
@@ -69,6 +73,8 @@ void main() {
         friendsRepository: friendsRepository ?? const NoopFriendsRepository(),
         profileContentRepository:
             profileContentRepository ?? const NoopProfileContentRepository(),
+        activityRepository:
+            activityRepository ?? const NoopActivityRepository(),
         imagePicker: imagePicker ?? const NoopImagePickerService(),
         accountScope: accountScope,
       ),
@@ -88,6 +94,18 @@ void main() {
       find.byKey(const Key('settings-list')),
       const Offset(0, -600),
     );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openActivitySection(WidgetTester tester) async {
+    await openAccountSection(tester);
+    final button = find.byKey(
+      const Key('settings-activity-button'),
+      skipOffstage: false,
+    );
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
     await tester.pumpAndSettle();
   }
 
@@ -1604,5 +1622,110 @@ void main() {
     expect(content.lastWorkoutId, 'workout-2');
     expect(find.text('Squat'), findsOneWidget);
     expect(find.textContaining('120 kg × 3 reps'), findsOneWidget);
+  });
+
+  testWidgets('settings opens the friend activity feed', (tester) async {
+    final auth = FakeAuthRepository(
+      user: const AuthUser(id: 'user-1', email: 'feed@example.com'),
+    );
+    addTearDown(auth.dispose);
+    final activity = FakeActivityRepository(
+      workouts: [
+        ActivityWorkout(
+          id: 'workout-1',
+          actor: const FriendUser(
+            id: 'user-2',
+            displayName: 'Jane Roe',
+            username: 'jane',
+          ),
+          name: 'Push day',
+          date: DateTime(2026, 11, 20),
+          exerciseCount: 3,
+          setCount: 9,
+          totalVolume: 1800,
+          showDetails: true,
+          likeCount: 2,
+          likedByMe: false,
+        ),
+      ],
+      records: [
+        ActivityRecord(
+          actor: const FriendUser(
+            id: 'user-2',
+            displayName: 'Jane Roe',
+            username: 'jane',
+          ),
+          exerciseName: 'Bench Press',
+          bestWeight: 100,
+          bestWeightReps: 3,
+          bestE1rm: 112.5,
+          bestE1rmWeight: 100,
+          bestE1rmReps: 3,
+          updatedAt: DateTime(2026, 11, 21),
+        ),
+      ],
+    );
+    await pumpApp(tester, authRepository: auth, activityRepository: activity);
+    await openActivitySection(tester);
+
+    expect(find.widgetWithText(AppBar, 'Activity'), findsOneWidget);
+    expect(find.text('Push day'), findsOneWidget);
+    expect(find.text('Bench Press PR'), findsOneWidget);
+    expect(find.textContaining('3 exercises · 9 sets'), findsOneWidget);
+    expect(activity.loadCount, 1);
+  });
+
+  testWidgets('activity feed likes and unlikes a workout', (tester) async {
+    final auth = FakeAuthRepository(
+      user: const AuthUser(id: 'user-1', email: 'feed@example.com'),
+    );
+    addTearDown(auth.dispose);
+    final activity = FakeActivityRepository(
+      workouts: [
+        ActivityWorkout(
+          id: 'workout-1',
+          actor: const FriendUser(
+            id: 'user-2',
+            displayName: 'Jane Roe',
+            username: 'jane',
+          ),
+          name: 'Push day',
+          date: DateTime(2026, 11, 20),
+          exerciseCount: 3,
+          setCount: 9,
+          totalVolume: 1800,
+          showDetails: true,
+          likeCount: 2,
+          likedByMe: false,
+        ),
+      ],
+    );
+    await pumpApp(tester, authRepository: auth, activityRepository: activity);
+    await openActivitySection(tester);
+
+    final likeButton = find.byKey(const Key('activity-like-workout-1'));
+    expect(find.byIcon(Icons.favorite_border), findsOneWidget);
+
+    await tester.tap(likeButton);
+    await tester.pumpAndSettle();
+
+    expect(activity.setLikeCount, 1);
+    expect(activity.lastLikedWorkoutId, 'workout-1');
+    expect(activity.lastLikedValue, true);
+    expect(find.byIcon(Icons.favorite), findsOneWidget);
+
+    await tester.tap(likeButton);
+    await tester.pumpAndSettle();
+
+    expect(activity.setLikeCount, 2);
+    expect(activity.lastLikedValue, false);
+    expect(find.byIcon(Icons.favorite_border), findsOneWidget);
+  });
+
+  testWidgets('activity feed asks signed out users to sign in', (tester) async {
+    await pumpApp(tester);
+    await openActivitySection(tester);
+
+    expect(find.text('Sign in to see friend activity.'), findsOneWidget);
   });
 }
