@@ -1,11 +1,17 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:virtus_app/data/local_owner.dart';
 
 part 'database.g.dart';
 
+@TableIndex(
+  name: 'idx_workouts_owner_status_date',
+  columns: {#ownerId, #status, #date},
+)
 @TableIndex(name: 'idx_workouts_status_date', columns: {#status, #date})
 class Workouts extends Table {
   TextColumn get id => text()();
+  TextColumn get ownerId => text().withDefault(const Constant(localOwnerId))();
   TextColumn get name => text()();
   DateTimeColumn get date => dateTime()();
   DateTimeColumn get createdAt => dateTime()();
@@ -21,12 +27,13 @@ class Workouts extends Table {
 }
 
 @TableIndex(
-  name: 'idx_exercise_templates_name',
-  columns: {#normalizedName},
+  name: 'idx_exercise_templates_owner_name',
+  columns: {#ownerId, #normalizedName},
   unique: true,
 )
 class ExerciseTemplates extends Table {
   TextColumn get id => text()();
+  TextColumn get ownerId => text().withDefault(const Constant(localOwnerId))();
   TextColumn get name => text()();
   TextColumn get normalizedName => text()();
   TextColumn get category => text().nullable()();
@@ -78,8 +85,10 @@ class AppSettings extends Table {
   Set<Column> get primaryKey => {key};
 }
 
+@TableIndex(name: 'idx_routines_owner', columns: {#ownerId})
 class Routines extends Table {
   TextColumn get id => text()();
+  TextColumn get ownerId => text().withDefault(const Constant(localOwnerId))();
   TextColumn get name => text()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
@@ -107,9 +116,13 @@ class RoutineExercises extends Table {
   Set<Column> get primaryKey => {id};
 }
 
-@TableIndex(name: 'idx_exercise_prs_template', columns: {#templateId})
+@TableIndex(
+  name: 'idx_exercise_prs_owner_template',
+  columns: {#ownerId, #templateId},
+)
 class ExercisePrs extends Table {
   TextColumn get id => text()();
+  TextColumn get ownerId => text().withDefault(const Constant(localOwnerId))();
   TextColumn get templateId =>
       text().references(ExerciseTemplates, #id, onDelete: KeyAction.cascade)();
   IntColumn get repCount => integer()();
@@ -136,7 +149,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _open());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -160,8 +173,96 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(workouts, workouts.visibility);
         await m.addColumn(workouts, workouts.showDetails);
       }
+      if (from < 6) {
+        await m.addColumn(workouts, workouts.ownerId);
+        await m.addColumn(routines, routines.ownerId);
+        await m.addColumn(exerciseTemplates, exerciseTemplates.ownerId);
+        await m.addColumn(exercisePrs, exercisePrs.ownerId);
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS idx_workouts_owner_status_date '
+          'ON workouts (owner_id, status, date)',
+        );
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS idx_routines_owner '
+          'ON routines (owner_id)',
+        );
+        await customStatement(
+          'DROP INDEX IF EXISTS idx_exercise_templates_name',
+        );
+        await customStatement(
+          'CREATE UNIQUE INDEX IF NOT EXISTS '
+          'idx_exercise_templates_owner_name '
+          'ON exercise_templates (owner_id, normalized_name)',
+        );
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS idx_exercise_prs_owner_template '
+          'ON exercise_prs (owner_id, template_id)',
+        );
+        await customStatement(
+          "UPDATE app_settings SET key = 'user_profile:$localOwnerId' "
+          "WHERE key = 'user_profile'",
+        );
+        await customStatement(
+          "UPDATE app_settings SET key = 'weekly_workouts_goal:$localOwnerId' "
+          "WHERE key = 'weekly_workouts_goal'",
+        );
+        await customStatement(
+          "UPDATE app_settings SET key = 'last_sync_at:$localOwnerId' "
+          "WHERE key = 'last_sync_at'",
+        );
+      }
     },
   );
+
+  /// Moves rows created while signed out into [ownerId]'s local bucket.
+  ///
+  /// Called once when an account signs in. Existing rows owned by another
+  /// account are never touched.
+  Future<void> claimLocalData(String ownerId) async {
+    if (ownerId == localOwnerId) return;
+
+    await transaction(() async {
+      await (update(workouts)..where((w) => w.ownerId.equals(localOwnerId)))
+          .write(WorkoutsCompanion(ownerId: Value(ownerId)));
+      await (update(routines)..where((r) => r.ownerId.equals(localOwnerId)))
+          .write(RoutinesCompanion(ownerId: Value(ownerId)));
+      await (update(exercisePrs)..where((p) => p.ownerId.equals(localOwnerId)))
+          .write(ExercisePrsCompanion(ownerId: Value(ownerId)));
+
+      // Templates have a unique name per owner, so skip local templates that
+      // would collide with one the account already has.
+      final existingRows = await (select(
+        exerciseTemplates,
+      )..where((t) => t.ownerId.equals(ownerId))).get();
+      final existingNames = existingRows.map((t) => t.normalizedName).toSet();
+      final localTemplates = await (select(
+        exerciseTemplates,
+      )..where((t) => t.ownerId.equals(localOwnerId))).get();
+      for (final template in localTemplates) {
+        if (existingNames.contains(template.normalizedName)) continue;
+        await (update(exerciseTemplates)
+              ..where((t) => t.id.equals(template.id)))
+            .write(ExerciseTemplatesCompanion(ownerId: Value(ownerId)));
+      }
+
+      for (final key in const [
+        'user_profile',
+        'weekly_workouts_goal',
+        'last_sync_at',
+      ]) {
+        final localKey = '$key:$localOwnerId';
+        final row = await (select(
+          appSettings,
+        )..where((s) => s.key.equals(localKey))).getSingleOrNull();
+        if (row == null) continue;
+
+        await into(appSettings).insertOnConflictUpdate(
+          AppSettingsCompanion.insert(key: '$key:$ownerId', value: row.value),
+        );
+        await (delete(appSettings)..where((s) => s.key.equals(localKey))).go();
+      }
+    });
+  }
 
   static QueryExecutor _open() => driftDatabase(
     name: 'virtus_db',

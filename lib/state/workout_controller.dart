@@ -46,6 +46,24 @@ class WorkoutController extends ChangeNotifier {
 
   List<Exercise> get exercises => List.unmodifiable(_workout.exercises);
 
+  /// Replaces the current draft, e.g. after switching local accounts.
+  void replaceWorkout(Workout? workout) {
+    _saveTimer?.cancel();
+    _saveFuture = null;
+    _sourceRoutineName = null;
+    _workout =
+        workout ??
+        Workout(name: 'Today\'s workout', date: DateTime.now(), exercises: []);
+    invalidateHints();
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _saveTimer?.cancel();
+    super.dispose();
+  }
+
   void addExercise(String name) {
     _workout.exercises.add(
       Exercise(name: name, sets: [WorkoutSet(weight: 0, reps: 0, rir: 0)]),

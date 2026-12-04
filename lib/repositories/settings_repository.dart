@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:virtus_app/data/database.dart';
+import 'package:virtus_app/data/local_account.dart';
+import 'package:virtus_app/data/local_owner.dart';
 import 'package:virtus_app/models/weekly_goals.dart';
 
 abstract class SettingsRepository {
@@ -12,19 +14,23 @@ abstract class SettingsRepository {
 }
 
 class DriftSettingsRepository implements SettingsRepository {
-  DriftSettingsRepository(this._db);
+  DriftSettingsRepository(this._db, {this.account});
 
   final AppDatabase _db;
+  final LocalAccountScope? account;
 
-  static const _workoutsKey = 'weekly_workouts_goal';
   static const _themeModeKey = 'theme_mode';
-  static const _lastSyncKey = 'last_sync_at';
+
+  String get _owner => account?.ownerId ?? localOwnerId;
+
+  String _scopedKey(String key) => '$key:$_owner';
 
   @override
   Future<WeeklyGoals> loadGoals() async {
-    final row = await (_db.select(_db.appSettings)
-          ..where((t) => t.key.equals(_workoutsKey)))
-        .getSingleOrNull();
+    final row =
+        await (_db.select(_db.appSettings)
+              ..where((t) => t.key.equals(_scopedKey('weekly_workouts_goal'))))
+            .getSingleOrNull();
     final parsedWorkouts = int.tryParse(row?.value ?? '');
 
     return WeeklyGoals(
@@ -40,7 +46,7 @@ class DriftSettingsRepository implements SettingsRepository {
         .into(_db.appSettings)
         .insertOnConflictUpdate(
           AppSettingsCompanion.insert(
-            key: _workoutsKey,
+            key: _scopedKey('weekly_workouts_goal'),
             value: goals.workouts.toString(),
           ),
         );
@@ -48,9 +54,9 @@ class DriftSettingsRepository implements SettingsRepository {
 
   @override
   Future<ThemeMode> loadThemeMode() async {
-    final row = await (_db.select(_db.appSettings)
-          ..where((t) => t.key.equals(_themeModeKey)))
-        .getSingleOrNull();
+    final row = await (_db.select(
+      _db.appSettings,
+    )..where((t) => t.key.equals(_themeModeKey))).getSingleOrNull();
     return _parseThemeMode(row?.value);
   }
 
@@ -68,9 +74,10 @@ class DriftSettingsRepository implements SettingsRepository {
 
   @override
   Future<DateTime?> loadLastSyncAt() async {
-    final row = await (_db.select(_db.appSettings)
-          ..where((t) => t.key.equals(_lastSyncKey)))
-        .getSingleOrNull();
+    final row =
+        await (_db.select(_db.appSettings)
+              ..where((t) => t.key.equals(_scopedKey('last_sync_at'))))
+            .getSingleOrNull();
     return DateTime.tryParse(row?.value ?? '');
   }
 
@@ -80,7 +87,7 @@ class DriftSettingsRepository implements SettingsRepository {
         .into(_db.appSettings)
         .insertOnConflictUpdate(
           AppSettingsCompanion.insert(
-            key: _lastSyncKey,
+            key: _scopedKey('last_sync_at'),
             value: value.toUtc().toIso8601String(),
           ),
         );

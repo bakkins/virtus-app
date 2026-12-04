@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 import 'package:virtus_app/data/database.dart' as db;
+import 'package:virtus_app/data/local_account.dart';
+import 'package:virtus_app/data/local_owner.dart';
 import 'package:virtus_app/models/exercise.dart';
 import 'package:virtus_app/models/visibility.dart';
 import 'package:virtus_app/models/workout.dart';
@@ -8,9 +10,12 @@ import 'package:virtus_app/models/workout_set.dart';
 import 'package:virtus_app/repositories/workout_repository.dart';
 
 class DriftWorkoutRepository implements WorkoutRepository {
-  DriftWorkoutRepository(this._db);
+  DriftWorkoutRepository(this._db, {this.account});
 
   final db.AppDatabase _db;
+  final LocalAccountScope? account;
+
+  String get _owner => account?.ownerId ?? localOwnerId;
 
   static const _draft = 'draft';
   static const _completed = 'completed';
@@ -18,8 +23,12 @@ class DriftWorkoutRepository implements WorkoutRepository {
   @override
   Future<Workout?> loadCurrent() async {
     final row =
-        await (_db.select(_db.workouts)
-              ..where((w) => w.status.equals(_draft) & w.deletedAt.isNull()))
+        await (_db.select(_db.workouts)..where(
+              (w) =>
+                  w.ownerId.equals(_owner) &
+                  w.status.equals(_draft) &
+                  w.deletedAt.isNull(),
+            ))
             .getSingleOrNull();
 
     if (row == null) return null;
@@ -29,9 +38,11 @@ class DriftWorkoutRepository implements WorkoutRepository {
   @override
   Future<void> saveCurrent(Workout workout) async {
     await _db.transaction(() async {
-      final drafts = await (_db.select(
-        _db.workouts,
-      )..where((w) => w.status.equals(_draft))).get();
+      final drafts =
+          await (_db.select(_db.workouts)..where(
+                (w) => w.ownerId.equals(_owner) & w.status.equals(_draft),
+              ))
+              .get();
 
       for (final draft in drafts) {
         await (_db.delete(
@@ -47,14 +58,15 @@ class DriftWorkoutRepository implements WorkoutRepository {
   Future<void> saveWorkout(Workout workout) async {
     await _db.transaction(() async {
       final updated =
-          await (_db.update(
-            _db.workouts,
-          )..where((w) => w.id.equals(workout.id))).write(
-            db.WorkoutsCompanion(
-              status: const Value(_completed),
-              updatedAt: Value(DateTime.now()),
-            ),
-          );
+          await (_db.update(_db.workouts)..where(
+                (w) => w.id.equals(workout.id) & w.ownerId.equals(_owner),
+              ))
+              .write(
+                db.WorkoutsCompanion(
+                  status: const Value(_completed),
+                  updatedAt: Value(DateTime.now()),
+                ),
+              );
 
       if (updated == 0) {
         await _insertTree(workout, status: _completed);
@@ -66,7 +78,12 @@ class DriftWorkoutRepository implements WorkoutRepository {
   Future<List<Workout>> loadHistory() async {
     final rows =
         await (_db.select(_db.workouts)
-              ..where((w) => w.status.equals(_completed) & w.deletedAt.isNull())
+              ..where(
+                (w) =>
+                    w.ownerId.equals(_owner) &
+                    w.status.equals(_completed) &
+                    w.deletedAt.isNull(),
+              )
               ..orderBy([(w) => OrderingTerm.desc(w.date)]))
             .get();
 
@@ -77,7 +94,9 @@ class DriftWorkoutRepository implements WorkoutRepository {
   Future<List<Workout>> loadCompletedForSync() async {
     final rows =
         await (_db.select(_db.workouts)
-              ..where((w) => w.status.equals(_completed))
+              ..where(
+                (w) => w.ownerId.equals(_owner) & w.status.equals(_completed),
+              )
               ..orderBy([(w) => OrderingTerm.asc(w.updatedAt)]))
             .get();
 
@@ -107,7 +126,9 @@ class DriftWorkoutRepository implements WorkoutRepository {
     required ContentVisibility visibility,
     required bool showDetails,
   }) async {
-    await (_db.update(_db.workouts)..where((w) => w.id.equals(id))).write(
+    await (_db.update(
+      _db.workouts,
+    )..where((w) => w.id.equals(id) & w.ownerId.equals(_owner))).write(
       db.WorkoutsCompanion(
         visibility: Value(visibility.value),
         showDetails: Value(showDetails),
@@ -119,7 +140,9 @@ class DriftWorkoutRepository implements WorkoutRepository {
   @override
   Future<void> deleteWorkout(String id) async {
     final now = DateTime.now();
-    await (_db.update(_db.workouts)..where((w) => w.id.equals(id))).write(
+    await (_db.update(
+      _db.workouts,
+    )..where((w) => w.id.equals(id) & w.ownerId.equals(_owner))).write(
       db.WorkoutsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
     );
   }
@@ -134,6 +157,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
         .insert(
           db.WorkoutsCompanion.insert(
             id: workout.id,
+            ownerId: Value(_owner),
             name: workout.name,
             date: workout.date,
             createdAt: workout.createdAt,
@@ -185,7 +209,10 @@ class DriftWorkoutRepository implements WorkoutRepository {
 
     final existing =
         await (_db.select(_db.exerciseTemplates)..where(
-              (t) => t.normalizedName.equals(normalized) & t.deletedAt.isNull(),
+              (t) =>
+                  t.ownerId.equals(_owner) &
+                  t.normalizedName.equals(normalized) &
+                  t.deletedAt.isNull(),
             ))
             .getSingleOrNull();
 
@@ -199,6 +226,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
         .insert(
           db.ExerciseTemplatesCompanion.insert(
             id: id,
+            ownerId: Value(_owner),
             name: trimmed,
             normalizedName: normalized,
             createdAt: now,

@@ -43,6 +43,8 @@ class FakeAuthRepository implements AuthRepository {
     _controller.close();
   }
 
+  void emitUser(AuthUser? user) => _emit(user);
+
   void _emit(AuthUser? value) {
     user = value;
     _controller.add(value);

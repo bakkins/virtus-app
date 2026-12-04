@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:virtus_app/data/local_account.dart';
 import 'package:virtus_app/models/exercise.dart';
 import 'package:virtus_app/models/visibility.dart';
 import 'package:virtus_app/models/workout.dart';
@@ -13,12 +14,14 @@ class SupabaseSyncRepository implements SyncRepository {
     required this._workouts,
     required this._settings,
     required this._statistics,
+    this.account,
     SupabaseClient? client,
   }) : _client = client ?? Supabase.instance.client;
 
   final WorkoutRepository _workouts;
   final SettingsRepository _settings;
   final StatisticsRepository _statistics;
+  final LocalAccountScope? account;
   final SupabaseClient _client;
 
   @override
@@ -32,6 +35,14 @@ class SupabaseSyncRepository implements SyncRepository {
     final user = _client.auth.currentUser;
     if (user == null) {
       throw const SyncFailure('Sign in to sync workouts.');
+    }
+
+    final scope = account;
+    if (scope != null) {
+      await scope.switchTo(user.id);
+      if (scope.ownerId != user.id) {
+        throw const SyncFailure('Your account changed. Try syncing again.');
+      }
     }
 
     final localWorkouts = await _workouts.loadCompletedForSync();

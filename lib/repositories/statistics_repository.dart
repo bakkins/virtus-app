@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 import 'package:virtus_app/data/database.dart';
+import 'package:virtus_app/data/local_account.dart';
+import 'package:virtus_app/data/local_owner.dart';
 
 class SavedExercise {
   const SavedExercise({
@@ -36,11 +38,7 @@ class SetProgress {
 }
 
 class SetHint {
-  const SetHint({
-    required this.weight,
-    required this.reps,
-    required this.rir,
-  });
+  const SetHint({required this.weight, required this.reps, required this.rir});
 
   final double weight;
   final int reps;
@@ -142,15 +140,18 @@ abstract class StatisticsRepository {
 }
 
 class DriftStatisticsRepository implements StatisticsRepository {
-  DriftStatisticsRepository(this._db);
+  DriftStatisticsRepository(this._db, {this.account});
 
   final AppDatabase _db;
+  final LocalAccountScope? account;
+
+  String get _owner => account?.ownerId ?? localOwnerId;
 
   @override
   Future<List<SavedExercise>> savedExercises() async {
     final rows =
         await (_db.select(_db.exerciseTemplates)
-              ..where((t) => t.deletedAt.isNull())
+              ..where((t) => t.ownerId.equals(_owner) & t.deletedAt.isNull())
               ..orderBy([(t) => OrderingTerm.asc(t.name)]))
             .get();
 
@@ -182,20 +183,24 @@ class DriftStatisticsRepository implements StatisticsRepository {
     final normalized = trimmed.toLowerCase();
     final existing =
         await (_db.select(_db.exerciseTemplates)..where(
-              (t) => t.normalizedName.equals(normalized) & t.deletedAt.isNull(),
+              (t) =>
+                  t.ownerId.equals(_owner) &
+                  t.normalizedName.equals(normalized) &
+                  t.deletedAt.isNull(),
             ))
             .getSingleOrNull();
 
     if (existing != null) {
       if (existing.category != muscleGroup) {
-        await (_db.update(
-          _db.exerciseTemplates,
-        )..where((t) => t.id.equals(existing.id))).write(
-          ExerciseTemplatesCompanion(
-            category: Value(muscleGroup),
-            updatedAt: Value(DateTime.now()),
-          ),
-        );
+        await (_db.update(_db.exerciseTemplates)..where(
+              (t) => t.id.equals(existing.id) & t.ownerId.equals(_owner),
+            ))
+            .write(
+              ExerciseTemplatesCompanion(
+                category: Value(muscleGroup),
+                updatedAt: Value(DateTime.now()),
+              ),
+            );
       }
       return;
     }
@@ -206,6 +211,7 @@ class DriftStatisticsRepository implements StatisticsRepository {
         .insert(
           ExerciseTemplatesCompanion.insert(
             id: const Uuid().v4(),
+            ownerId: Value(_owner),
             name: trimmed,
             normalizedName: normalized,
             category: Value(muscleGroup),
@@ -220,7 +226,7 @@ class DriftStatisticsRepository implements StatisticsRepository {
     final now = DateTime.now();
     await (_db.update(
       _db.exerciseTemplates,
-    )..where((t) => t.id.equals(id))).write(
+    )..where((t) => t.id.equals(id) & t.ownerId.equals(_owner))).write(
       ExerciseTemplatesCompanion(deletedAt: Value(now), updatedAt: Value(now)),
     );
   }
@@ -240,6 +246,7 @@ class DriftStatisticsRepository implements StatisticsRepository {
           ])
           ..where(
             _db.exercises.templateId.equals(templateId) &
+                _db.workouts.ownerId.equals(_owner) &
                 _db.workouts.deletedAt.isNull() &
                 _db.workouts.status.equals('completed'),
           )
@@ -278,6 +285,7 @@ class DriftStatisticsRepository implements StatisticsRepository {
           ])
           ..where(
             _db.exercises.templateId.equals(templateId) &
+                _db.workouts.ownerId.equals(_owner) &
                 _db.workouts.deletedAt.isNull() &
                 _db.workouts.status.equals('completed'),
           )
@@ -328,7 +336,8 @@ class DriftStatisticsRepository implements StatisticsRepository {
             _db.workouts.id.equalsExp(_db.exercises.workoutId),
           ),
         ])..where(
-          _db.workouts.deletedAt.isNull() &
+          _db.workouts.ownerId.equals(_owner) &
+              _db.workouts.deletedAt.isNull() &
               _db.workouts.status.equals('completed'),
         );
 
@@ -362,6 +371,7 @@ class DriftStatisticsRepository implements StatisticsRepository {
     final workoutRows =
         await (_db.select(_db.workouts)..where(
               (w) =>
+                  w.ownerId.equals(_owner) &
                   w.status.equals('completed') &
                   w.deletedAt.isNull() &
                   w.date.isBiggerOrEqualValue(cutoff),
@@ -384,7 +394,8 @@ class DriftStatisticsRepository implements StatisticsRepository {
             _db.workouts.id.equalsExp(_db.exercises.workoutId),
           ),
         ])..where(
-          _db.workouts.status.equals('completed') &
+          _db.workouts.ownerId.equals(_owner) &
+              _db.workouts.status.equals('completed') &
               _db.workouts.deletedAt.isNull() &
               _db.workouts.date.isBiggerOrEqualValue(cutoff),
         );
@@ -457,18 +468,18 @@ class DriftStatisticsRepository implements StatisticsRepository {
       final byE1rm = b.bestEstimatedOneRm.estimatedOneRm.compareTo(
         a.bestEstimatedOneRm.estimatedOneRm,
       );
-      return byE1rm != 0
-          ? byE1rm
-          : a.exerciseName.compareTo(b.exerciseName);
+      return byE1rm != 0 ? byE1rm : a.exerciseName.compareTo(b.exerciseName);
     });
     return records;
   }
 
   @override
   Future<int> exercisePrRepCount(String templateId) async {
-    final row = await (_db.select(
-      _db.exerciseTemplates,
-    )..where((t) => t.id.equals(templateId))).getSingleOrNull();
+    final row =
+        await (_db.select(
+              _db.exerciseTemplates,
+            )..where((t) => t.id.equals(templateId) & t.ownerId.equals(_owner)))
+            .getSingleOrNull();
     final stored = row?.prRepCount ?? 1;
     return stored == 5 ? 5 : 1;
   }
@@ -477,7 +488,7 @@ class DriftStatisticsRepository implements StatisticsRepository {
   Future<void> setExercisePrRepCount(String templateId, int repCount) async {
     final normalized = repCount == 5 ? 5 : 1;
     await (_db.update(_db.exerciseTemplates)
-          ..where((t) => t.id.equals(templateId)))
+          ..where((t) => t.id.equals(templateId) & t.ownerId.equals(_owner)))
         .write(ExerciseTemplatesCompanion(prRepCount: Value(normalized)));
   }
 
@@ -485,7 +496,10 @@ class DriftStatisticsRepository implements StatisticsRepository {
   Future<List<ManualPr>> manualPrs(String templateId) async {
     final rows =
         await (_db.select(_db.exercisePrs)
-              ..where((p) => p.templateId.equals(templateId))
+              ..where(
+                (p) =>
+                    p.ownerId.equals(_owner) & p.templateId.equals(templateId),
+              )
               ..orderBy([(p) => OrderingTerm.desc(p.date)]))
             .get();
 
@@ -520,6 +534,7 @@ class DriftStatisticsRepository implements StatisticsRepository {
         .insert(
           ExercisePrsCompanion.insert(
             id: pr.id,
+            ownerId: Value(_owner),
             templateId: pr.templateId,
             repCount: pr.repCount,
             weight: pr.weight,
@@ -531,7 +546,9 @@ class DriftStatisticsRepository implements StatisticsRepository {
 
   @override
   Future<void> deleteManualPr(String id) async {
-    await (_db.delete(_db.exercisePrs)..where((p) => p.id.equals(id))).go();
+    await (_db.delete(
+      _db.exercisePrs,
+    )..where((p) => p.id.equals(id) & p.ownerId.equals(_owner))).go();
   }
 
   @override
@@ -540,6 +557,7 @@ class DriftStatisticsRepository implements StatisticsRepository {
     final rows =
         await (_db.select(_db.workouts)..where(
               (w) =>
+                  w.ownerId.equals(_owner) &
                   w.status.equals('completed') &
                   w.deletedAt.isNull() &
                   w.date.isBiggerOrEqualValue(start),
@@ -562,7 +580,8 @@ class DriftStatisticsRepository implements StatisticsRepository {
             _db.workouts.id.equalsExp(_db.exercises.workoutId),
           ),
         ])..where(
-          _db.workouts.status.equals('completed') &
+          _db.workouts.ownerId.equals(_owner) &
+              _db.workouts.status.equals('completed') &
               _db.workouts.deletedAt.isNull() &
               _db.workouts.date.isBiggerOrEqualValue(start),
         );

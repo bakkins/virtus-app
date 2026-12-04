@@ -76,6 +76,21 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadProfile();
+    if (widget.initialWorkout == null) {
+      _loadCurrentWorkout();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadCurrentWorkout() async {
+    final workout = await widget.repository.loadCurrent();
+    if (!mounted) return;
+    _controller.replaceWorkout(workout);
   }
 
   Future<void> _loadProfile() async {

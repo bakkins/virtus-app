@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:virtus_app/data/database.dart';
+import 'package:virtus_app/data/local_account.dart';
+import 'package:virtus_app/data/local_owner.dart';
 import 'package:virtus_app/models/user_profile.dart';
 import 'package:virtus_app/models/visibility.dart';
 import 'package:virtus_app/utils/username.dart';
@@ -24,27 +26,27 @@ abstract class ProfileRepository {
 
   Future<UserProfile> syncFromRemote();
 
-  Future<String?> uploadAvatar(
-    Uint8List bytes, {
-    required String extension,
-  });
+  Future<String?> uploadAvatar(Uint8List bytes, {required String extension});
 }
 
 class LocalProfileRepository implements ProfileRepository {
-  LocalProfileRepository(this._db);
+  LocalProfileRepository(this._db, {this.account});
 
   final AppDatabase _db;
+  final LocalAccountScope? account;
 
-  static const _key = 'user_profile';
+  String get _owner => account?.ownerId ?? localOwnerId;
+
+  String get _key => 'user_profile:$_owner';
 
   @override
   bool get isAvailable => false;
 
   @override
   Future<UserProfile> load() async {
-    final row = await (_db.select(_db.appSettings)
-          ..where((t) => t.key.equals(_key)))
-        .getSingleOrNull();
+    final row = await (_db.select(
+      _db.appSettings,
+    )..where((t) => t.key.equals(_key))).getSingleOrNull();
     return UserProfile.deserialize(row?.value ?? '');
   }
 
@@ -61,10 +63,7 @@ class LocalProfileRepository implements ProfileRepository {
   Future<UserProfile> syncFromRemote() => load();
 
   @override
-  Future<String?> uploadAvatar(
-    Uint8List bytes, {
-    required String extension,
-  }) {
+  Future<String?> uploadAvatar(Uint8List bytes, {required String extension}) {
     throw const ProfileFailure('Sign in to upload a profile photo.');
   }
 }
@@ -85,19 +84,14 @@ class NoopProfileRepository implements ProfileRepository {
   Future<UserProfile> syncFromRemote() async => UserProfile.empty;
 
   @override
-  Future<String?> uploadAvatar(
-    Uint8List bytes, {
-    required String extension,
-  }) {
+  Future<String?> uploadAvatar(Uint8List bytes, {required String extension}) {
     throw const ProfileFailure('Profile photos are not available.');
   }
 }
 
 class SupabaseProfileRepository implements ProfileRepository {
-  SupabaseProfileRepository({
-    required this.local,
-    SupabaseClient? client,
-  }) : _client = client ?? Supabase.instance.client;
+  SupabaseProfileRepository({required this.local, SupabaseClient? client})
+    : _client = client ?? Supabase.instance.client;
 
   final ProfileRepository local;
   final SupabaseClient _client;
@@ -147,7 +141,8 @@ class SupabaseProfileRepository implements ProfileRepository {
     final localUpdated = localProfile.updatedAt;
 
     if (localUpdated == null ||
-        (remoteUpdated != null && remoteUpdated.toUtc().isAfter(localUpdated.toUtc()))) {
+        (remoteUpdated != null &&
+            remoteUpdated.toUtc().isAfter(localUpdated.toUtc()))) {
       await local.save(remote);
       return remote;
     }
@@ -167,18 +162,20 @@ class SupabaseProfileRepository implements ProfileRepository {
     }
 
     final path = '${user.id}/avatar.$extension';
-    await _client.storage.from(_bucket).uploadBinary(
-      path,
-      bytes,
-      fileOptions: FileOptions(
-        upsert: true,
-        contentType: switch (extension) {
-          'png' => 'image/png',
-          'webp' => 'image/webp',
-          _ => 'image/jpeg',
-        },
-      ),
-    );
+    await _client.storage
+        .from(_bucket)
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(
+            upsert: true,
+            contentType: switch (extension) {
+              'png' => 'image/png',
+              'webp' => 'image/webp',
+              _ => 'image/jpeg',
+            },
+          ),
+        );
     return _client.storage.from(_bucket).getPublicUrl(path);
   }
 
@@ -198,9 +195,7 @@ class SupabaseProfileRepository implements ProfileRepository {
     avatarUrl: row['avatar_url'] as String?,
     username: row['username'] as String?,
     prsVisibility: ContentVisibility.fromValue(row['prs_visibility']),
-    workoutsVisibility: ContentVisibility.fromValue(
-      row['workouts_visibility'],
-    ),
+    workoutsVisibility: ContentVisibility.fromValue(row['workouts_visibility']),
     discoverable: row['discoverable'] as bool? ?? true,
     updatedAt: _parseDate(row['updated_at']),
   );

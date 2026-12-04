@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:virtus_app/data/database.dart' as db;
+import 'package:virtus_app/data/local_account.dart';
 import 'package:virtus_app/main.dart';
 import 'package:virtus_app/models/auth_user.dart';
 import 'package:virtus_app/models/exercise.dart';
@@ -40,16 +41,28 @@ void main() {
     FriendsRepository? friendsRepository,
     ProfileContentRepository? profileContentRepository,
     ImagePickerService? imagePicker,
+    db.AppDatabase? existingDatabase,
+    LocalAccountScope? accountScope,
   }) async {
-    final database = db.AppDatabase(NativeDatabase.memory());
+    final database =
+        existingDatabase ?? db.AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
 
     await tester.pumpWidget(
       MainApp(
-        repository: DriftWorkoutRepository(database),
-        statisticsRepository: DriftStatisticsRepository(database),
-        settingsRepository: DriftSettingsRepository(database),
-        routineRepository: DriftRoutineRepository(database),
+        repository: DriftWorkoutRepository(database, account: accountScope),
+        statisticsRepository: DriftStatisticsRepository(
+          database,
+          account: accountScope,
+        ),
+        settingsRepository: DriftSettingsRepository(
+          database,
+          account: accountScope,
+        ),
+        routineRepository: DriftRoutineRepository(
+          database,
+          account: accountScope,
+        ),
         authRepository: authRepository ?? const UnconfiguredAuthRepository(),
         syncRepository: syncRepository ?? const NoopSyncRepository(),
         profileRepository: profileRepository ?? const NoopProfileRepository(),
@@ -57,6 +70,7 @@ void main() {
         profileContentRepository:
             profileContentRepository ?? const NoopProfileContentRepository(),
         imagePicker: imagePicker ?? const NoopImagePickerService(),
+        accountScope: accountScope,
       ),
     );
     await tester.pumpAndSettle();
@@ -863,6 +877,52 @@ void main() {
       find.byKey(const Key('account-sign-out-button'), skipOffstage: false),
       findsOneWidget,
     );
+  });
+
+  testWidgets('switching accounts keeps local workouts isolated', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository();
+    addTearDown(auth.dispose);
+    final database = db.AppDatabase(NativeDatabase.memory());
+    final scope = LocalAccountScope(database: database);
+    final workouts = DriftWorkoutRepository(database, account: scope);
+
+    await workouts.saveWorkout(
+      Workout(
+        name: 'Local push',
+        date: DateTime.now(),
+        exercises: [
+          Exercise(
+            name: 'Bench Press',
+            sets: [WorkoutSet(weight: 60, reps: 8, rir: 2)],
+          ),
+        ],
+      ),
+    );
+
+    await pumpApp(
+      tester,
+      authRepository: auth,
+      existingDatabase: database,
+      accountScope: scope,
+    );
+
+    auth.emitUser(const AuthUser(id: 'user-a', email: 'a@example.com'));
+    await tester.pumpAndSettle();
+    expect(scope.ownerId, 'user-a');
+    expect((await workouts.loadHistory()).single.name, 'Local push');
+
+    auth.emitUser(const AuthUser(id: 'user-b', email: 'b@example.com'));
+    await tester.pumpAndSettle();
+    expect(scope.ownerId, 'user-b');
+    expect(await workouts.loadHistory(), isEmpty);
+    expect(await workouts.loadCompletedForSync(), isEmpty);
+
+    auth.emitUser(null);
+    await tester.pumpAndSettle();
+    expect(scope.ownerId, 'local');
+    expect(await workouts.loadHistory(), isEmpty);
   });
 
   testWidgets('account displays auth errors', (tester) async {

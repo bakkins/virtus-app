@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide AuthUser;
 import 'package:virtus_app/config/app_config.dart';
 import 'package:virtus_app/data/database.dart' as db;
+import 'package:virtus_app/data/local_account.dart';
+import 'package:virtus_app/data/local_owner.dart';
+import 'package:virtus_app/models/auth_user.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/repositories/drift_workout_repository.dart';
@@ -31,23 +36,40 @@ void main() async {
   }
 
   final database = db.AppDatabase();
-  final repository = DriftWorkoutRepository(database);
-  final statisticsRepository = DriftStatisticsRepository(database);
-  final settingsRepository = DriftSettingsRepository(database);
-  final routineRepository = DriftRoutineRepository(database);
 
   final AuthRepository authRepository = config.hasSupabaseConfig
       ? SupabaseAuthRepository()
       : const UnconfiguredAuthRepository();
+
+  final accountScope = LocalAccountScope(database: database);
+  await accountScope.switchTo(authRepository.currentUser?.id);
+  final repository = DriftWorkoutRepository(database, account: accountScope);
+  final statisticsRepository = DriftStatisticsRepository(
+    database,
+    account: accountScope,
+  );
+  final settingsRepository = DriftSettingsRepository(
+    database,
+    account: accountScope,
+  );
+  final routineRepository = DriftRoutineRepository(
+    database,
+    account: accountScope,
+  );
+
   final SyncRepository syncRepository = config.hasSupabaseConfig
       ? SupabaseSyncRepository(
           workouts: repository,
           settings: settingsRepository,
           statistics: statisticsRepository,
+          account: accountScope,
         )
       : const NoopSyncRepository();
 
-  final ProfileRepository localProfile = LocalProfileRepository(database);
+  final ProfileRepository localProfile = LocalProfileRepository(
+    database,
+    account: accountScope,
+  );
   final ProfileRepository profileRepository = config.hasSupabaseConfig
       ? SupabaseProfileRepository(local: localProfile)
       : localProfile;
@@ -75,6 +97,7 @@ void main() async {
       profileContentRepository: profileContentRepository,
       imagePicker: imagePicker,
       initialWorkout: workout,
+      accountScope: accountScope,
     ),
   );
 }
@@ -93,6 +116,7 @@ class MainApp extends StatefulWidget {
     this.profileContentRepository = const NoopProfileContentRepository(),
     this.imagePicker = const NoopImagePickerService(),
     this.initialWorkout,
+    this.accountScope,
   });
 
   final WorkoutRepository repository;
@@ -106,6 +130,7 @@ class MainApp extends StatefulWidget {
   final ProfileContentRepository profileContentRepository;
   final ImagePickerService imagePicker;
   final Workout? initialWorkout;
+  final LocalAccountScope? accountScope;
 
   @override
   State<MainApp> createState() => _MainAppState();
@@ -113,6 +138,9 @@ class MainApp extends StatefulWidget {
 
 class _MainAppState extends State<MainApp> {
   ThemeMode _themeMode = ThemeMode.system;
+  StreamSubscription<AuthUser?>? _authSubscription;
+  int _scopeRevision = 0;
+  late Workout? _initialWorkout = widget.initialWorkout;
 
   @override
   void initState() {
@@ -120,6 +148,34 @@ class _MainAppState extends State<MainApp> {
     widget.settingsRepository.loadThemeMode().then((mode) {
       if (!mounted) return;
       setState(() => _themeMode = mode);
+    });
+    if (widget.accountScope != null) {
+      _authSubscription = widget.authRepository.authStateChanges().listen(
+        _onAuthChanged,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _onAuthChanged(AuthUser? user) async {
+    final scope = widget.accountScope;
+    if (scope == null) return;
+
+    final next = user?.id ?? localOwnerId;
+    if (scope.ownerId == next) return;
+
+    await scope.switchTo(user?.id);
+    if (!mounted) return;
+
+    // Re-create the home screen so the new account starts from its own draft.
+    setState(() {
+      _initialWorkout = null;
+      _scopeRevision++;
     });
   }
 
@@ -131,11 +187,15 @@ class _MainAppState extends State<MainApp> {
 
   @override
   Widget build(BuildContext context) {
+    final scope = widget.accountScope;
     return MaterialApp(
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: _themeMode,
       home: HomeScreen(
+        key: scope == null
+            ? null
+            : ValueKey('home-${scope.ownerId}-$_scopeRevision'),
         repository: widget.repository,
         statisticsRepository: widget.statisticsRepository,
         settingsRepository: widget.settingsRepository,
@@ -146,7 +206,7 @@ class _MainAppState extends State<MainApp> {
         friendsRepository: widget.friendsRepository,
         profileContentRepository: widget.profileContentRepository,
         imagePicker: widget.imagePicker,
-        initialWorkout: widget.initialWorkout,
+        initialWorkout: _initialWorkout,
         themeMode: _themeMode,
         onThemeModeChanged: _changeThemeMode,
       ),

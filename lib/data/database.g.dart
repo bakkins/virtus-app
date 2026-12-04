@@ -17,6 +17,18 @@ class $WorkoutsTable extends Workouts with TableInfo<$WorkoutsTable, Workout> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _ownerIdMeta = const VerificationMeta(
+    'ownerId',
+  );
+  @override
+  late final GeneratedColumn<String> ownerId = GeneratedColumn<String>(
+    'owner_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(localOwnerId),
+  );
   static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
   late final GeneratedColumn<String> name = GeneratedColumn<String>(
@@ -120,6 +132,7 @@ class $WorkoutsTable extends Workouts with TableInfo<$WorkoutsTable, Workout> {
   @override
   List<GeneratedColumn> get $columns => [
     id,
+    ownerId,
     name,
     date,
     createdAt,
@@ -146,6 +159,12 @@ class $WorkoutsTable extends Workouts with TableInfo<$WorkoutsTable, Workout> {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     } else if (isInserting) {
       context.missing(_idMeta);
+    }
+    if (data.containsKey('owner_id')) {
+      context.handle(
+        _ownerIdMeta,
+        ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta),
+      );
     }
     if (data.containsKey('name')) {
       context.handle(
@@ -228,6 +247,10 @@ class $WorkoutsTable extends Workouts with TableInfo<$WorkoutsTable, Workout> {
         DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
+      ownerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_id'],
+      )!,
       name: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}name'],
@@ -275,6 +298,7 @@ class $WorkoutsTable extends Workouts with TableInfo<$WorkoutsTable, Workout> {
 
 class Workout extends DataClass implements Insertable<Workout> {
   final String id;
+  final String ownerId;
   final String name;
   final DateTime date;
   final DateTime createdAt;
@@ -286,6 +310,7 @@ class Workout extends DataClass implements Insertable<Workout> {
   final int schemaVersion;
   const Workout({
     required this.id,
+    required this.ownerId,
     required this.name,
     required this.date,
     required this.createdAt,
@@ -300,6 +325,7 @@ class Workout extends DataClass implements Insertable<Workout> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
+    map['owner_id'] = Variable<String>(ownerId);
     map['name'] = Variable<String>(name);
     map['date'] = Variable<DateTime>(date);
     map['created_at'] = Variable<DateTime>(createdAt);
@@ -317,6 +343,7 @@ class Workout extends DataClass implements Insertable<Workout> {
   WorkoutsCompanion toCompanion(bool nullToAbsent) {
     return WorkoutsCompanion(
       id: Value(id),
+      ownerId: Value(ownerId),
       name: Value(name),
       date: Value(date),
       createdAt: Value(createdAt),
@@ -338,6 +365,7 @@ class Workout extends DataClass implements Insertable<Workout> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return Workout(
       id: serializer.fromJson<String>(json['id']),
+      ownerId: serializer.fromJson<String>(json['ownerId']),
       name: serializer.fromJson<String>(json['name']),
       date: serializer.fromJson<DateTime>(json['date']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
@@ -354,6 +382,7 @@ class Workout extends DataClass implements Insertable<Workout> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
+      'ownerId': serializer.toJson<String>(ownerId),
       'name': serializer.toJson<String>(name),
       'date': serializer.toJson<DateTime>(date),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -368,6 +397,7 @@ class Workout extends DataClass implements Insertable<Workout> {
 
   Workout copyWith({
     String? id,
+    String? ownerId,
     String? name,
     DateTime? date,
     DateTime? createdAt,
@@ -379,6 +409,7 @@ class Workout extends DataClass implements Insertable<Workout> {
     int? schemaVersion,
   }) => Workout(
     id: id ?? this.id,
+    ownerId: ownerId ?? this.ownerId,
     name: name ?? this.name,
     date: date ?? this.date,
     createdAt: createdAt ?? this.createdAt,
@@ -392,6 +423,7 @@ class Workout extends DataClass implements Insertable<Workout> {
   Workout copyWithCompanion(WorkoutsCompanion data) {
     return Workout(
       id: data.id.present ? data.id.value : this.id,
+      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
       name: data.name.present ? data.name.value : this.name,
       date: data.date.present ? data.date.value : this.date,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
@@ -414,6 +446,7 @@ class Workout extends DataClass implements Insertable<Workout> {
   String toString() {
     return (StringBuffer('Workout(')
           ..write('id: $id, ')
+          ..write('ownerId: $ownerId, ')
           ..write('name: $name, ')
           ..write('date: $date, ')
           ..write('createdAt: $createdAt, ')
@@ -430,6 +463,7 @@ class Workout extends DataClass implements Insertable<Workout> {
   @override
   int get hashCode => Object.hash(
     id,
+    ownerId,
     name,
     date,
     createdAt,
@@ -445,6 +479,7 @@ class Workout extends DataClass implements Insertable<Workout> {
       identical(this, other) ||
       (other is Workout &&
           other.id == this.id &&
+          other.ownerId == this.ownerId &&
           other.name == this.name &&
           other.date == this.date &&
           other.createdAt == this.createdAt &&
@@ -458,6 +493,7 @@ class Workout extends DataClass implements Insertable<Workout> {
 
 class WorkoutsCompanion extends UpdateCompanion<Workout> {
   final Value<String> id;
+  final Value<String> ownerId;
   final Value<String> name;
   final Value<DateTime> date;
   final Value<DateTime> createdAt;
@@ -470,6 +506,7 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
   final Value<int> rowid;
   const WorkoutsCompanion({
     this.id = const Value.absent(),
+    this.ownerId = const Value.absent(),
     this.name = const Value.absent(),
     this.date = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -483,6 +520,7 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
   });
   WorkoutsCompanion.insert({
     required String id,
+    this.ownerId = const Value.absent(),
     required String name,
     required DateTime date,
     required DateTime createdAt,
@@ -500,6 +538,7 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
        updatedAt = Value(updatedAt);
   static Insertable<Workout> custom({
     Expression<String>? id,
+    Expression<String>? ownerId,
     Expression<String>? name,
     Expression<DateTime>? date,
     Expression<DateTime>? createdAt,
@@ -513,6 +552,7 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
+      if (ownerId != null) 'owner_id': ownerId,
       if (name != null) 'name': name,
       if (date != null) 'date': date,
       if (createdAt != null) 'created_at': createdAt,
@@ -528,6 +568,7 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
 
   WorkoutsCompanion copyWith({
     Value<String>? id,
+    Value<String>? ownerId,
     Value<String>? name,
     Value<DateTime>? date,
     Value<DateTime>? createdAt,
@@ -541,6 +582,7 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
   }) {
     return WorkoutsCompanion(
       id: id ?? this.id,
+      ownerId: ownerId ?? this.ownerId,
       name: name ?? this.name,
       date: date ?? this.date,
       createdAt: createdAt ?? this.createdAt,
@@ -559,6 +601,9 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
     final map = <String, Expression>{};
     if (id.present) {
       map['id'] = Variable<String>(id.value);
+    }
+    if (ownerId.present) {
+      map['owner_id'] = Variable<String>(ownerId.value);
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
@@ -597,6 +642,7 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
   String toString() {
     return (StringBuffer('WorkoutsCompanion(')
           ..write('id: $id, ')
+          ..write('ownerId: $ownerId, ')
           ..write('name: $name, ')
           ..write('date: $date, ')
           ..write('createdAt: $createdAt, ')
@@ -626,6 +672,18 @@ class $ExerciseTemplatesTable extends ExerciseTemplates
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ownerIdMeta = const VerificationMeta(
+    'ownerId',
+  );
+  @override
+  late final GeneratedColumn<String> ownerId = GeneratedColumn<String>(
+    'owner_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(localOwnerId),
   );
   static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
@@ -705,6 +763,7 @@ class $ExerciseTemplatesTable extends ExerciseTemplates
   @override
   List<GeneratedColumn> get $columns => [
     id,
+    ownerId,
     name,
     normalizedName,
     category,
@@ -729,6 +788,12 @@ class $ExerciseTemplatesTable extends ExerciseTemplates
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     } else if (isInserting) {
       context.missing(_idMeta);
+    }
+    if (data.containsKey('owner_id')) {
+      context.handle(
+        _ownerIdMeta,
+        ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta),
+      );
     }
     if (data.containsKey('name')) {
       context.handle(
@@ -799,6 +864,10 @@ class $ExerciseTemplatesTable extends ExerciseTemplates
         DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
+      ownerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_id'],
+      )!,
       name: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}name'],
@@ -839,6 +908,7 @@ class $ExerciseTemplatesTable extends ExerciseTemplates
 class ExerciseTemplate extends DataClass
     implements Insertable<ExerciseTemplate> {
   final String id;
+  final String ownerId;
   final String name;
   final String normalizedName;
   final String? category;
@@ -848,6 +918,7 @@ class ExerciseTemplate extends DataClass
   final DateTime? deletedAt;
   const ExerciseTemplate({
     required this.id,
+    required this.ownerId,
     required this.name,
     required this.normalizedName,
     this.category,
@@ -860,6 +931,7 @@ class ExerciseTemplate extends DataClass
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
+    map['owner_id'] = Variable<String>(ownerId);
     map['name'] = Variable<String>(name);
     map['normalized_name'] = Variable<String>(normalizedName);
     if (!nullToAbsent || category != null) {
@@ -879,6 +951,7 @@ class ExerciseTemplate extends DataClass
   ExerciseTemplatesCompanion toCompanion(bool nullToAbsent) {
     return ExerciseTemplatesCompanion(
       id: Value(id),
+      ownerId: Value(ownerId),
       name: Value(name),
       normalizedName: Value(normalizedName),
       category: category == null && nullToAbsent
@@ -902,6 +975,7 @@ class ExerciseTemplate extends DataClass
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return ExerciseTemplate(
       id: serializer.fromJson<String>(json['id']),
+      ownerId: serializer.fromJson<String>(json['ownerId']),
       name: serializer.fromJson<String>(json['name']),
       normalizedName: serializer.fromJson<String>(json['normalizedName']),
       category: serializer.fromJson<String?>(json['category']),
@@ -916,6 +990,7 @@ class ExerciseTemplate extends DataClass
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
+      'ownerId': serializer.toJson<String>(ownerId),
       'name': serializer.toJson<String>(name),
       'normalizedName': serializer.toJson<String>(normalizedName),
       'category': serializer.toJson<String?>(category),
@@ -928,6 +1003,7 @@ class ExerciseTemplate extends DataClass
 
   ExerciseTemplate copyWith({
     String? id,
+    String? ownerId,
     String? name,
     String? normalizedName,
     Value<String?> category = const Value.absent(),
@@ -937,6 +1013,7 @@ class ExerciseTemplate extends DataClass
     Value<DateTime?> deletedAt = const Value.absent(),
   }) => ExerciseTemplate(
     id: id ?? this.id,
+    ownerId: ownerId ?? this.ownerId,
     name: name ?? this.name,
     normalizedName: normalizedName ?? this.normalizedName,
     category: category.present ? category.value : this.category,
@@ -948,6 +1025,7 @@ class ExerciseTemplate extends DataClass
   ExerciseTemplate copyWithCompanion(ExerciseTemplatesCompanion data) {
     return ExerciseTemplate(
       id: data.id.present ? data.id.value : this.id,
+      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
       name: data.name.present ? data.name.value : this.name,
       normalizedName: data.normalizedName.present
           ? data.normalizedName.value
@@ -966,6 +1044,7 @@ class ExerciseTemplate extends DataClass
   String toString() {
     return (StringBuffer('ExerciseTemplate(')
           ..write('id: $id, ')
+          ..write('ownerId: $ownerId, ')
           ..write('name: $name, ')
           ..write('normalizedName: $normalizedName, ')
           ..write('category: $category, ')
@@ -980,6 +1059,7 @@ class ExerciseTemplate extends DataClass
   @override
   int get hashCode => Object.hash(
     id,
+    ownerId,
     name,
     normalizedName,
     category,
@@ -993,6 +1073,7 @@ class ExerciseTemplate extends DataClass
       identical(this, other) ||
       (other is ExerciseTemplate &&
           other.id == this.id &&
+          other.ownerId == this.ownerId &&
           other.name == this.name &&
           other.normalizedName == this.normalizedName &&
           other.category == this.category &&
@@ -1004,6 +1085,7 @@ class ExerciseTemplate extends DataClass
 
 class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
   final Value<String> id;
+  final Value<String> ownerId;
   final Value<String> name;
   final Value<String> normalizedName;
   final Value<String?> category;
@@ -1014,6 +1096,7 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
   final Value<int> rowid;
   const ExerciseTemplatesCompanion({
     this.id = const Value.absent(),
+    this.ownerId = const Value.absent(),
     this.name = const Value.absent(),
     this.normalizedName = const Value.absent(),
     this.category = const Value.absent(),
@@ -1025,6 +1108,7 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
   });
   ExerciseTemplatesCompanion.insert({
     required String id,
+    this.ownerId = const Value.absent(),
     required String name,
     required String normalizedName,
     this.category = const Value.absent(),
@@ -1040,6 +1124,7 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
        updatedAt = Value(updatedAt);
   static Insertable<ExerciseTemplate> custom({
     Expression<String>? id,
+    Expression<String>? ownerId,
     Expression<String>? name,
     Expression<String>? normalizedName,
     Expression<String>? category,
@@ -1051,6 +1136,7 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
+      if (ownerId != null) 'owner_id': ownerId,
       if (name != null) 'name': name,
       if (normalizedName != null) 'normalized_name': normalizedName,
       if (category != null) 'category': category,
@@ -1064,6 +1150,7 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
 
   ExerciseTemplatesCompanion copyWith({
     Value<String>? id,
+    Value<String>? ownerId,
     Value<String>? name,
     Value<String>? normalizedName,
     Value<String?>? category,
@@ -1075,6 +1162,7 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
   }) {
     return ExerciseTemplatesCompanion(
       id: id ?? this.id,
+      ownerId: ownerId ?? this.ownerId,
       name: name ?? this.name,
       normalizedName: normalizedName ?? this.normalizedName,
       category: category ?? this.category,
@@ -1091,6 +1179,9 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
     final map = <String, Expression>{};
     if (id.present) {
       map['id'] = Variable<String>(id.value);
+    }
+    if (ownerId.present) {
+      map['owner_id'] = Variable<String>(ownerId.value);
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
@@ -1123,6 +1214,7 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
   String toString() {
     return (StringBuffer('ExerciseTemplatesCompanion(')
           ..write('id: $id, ')
+          ..write('ownerId: $ownerId, ')
           ..write('name: $name, ')
           ..write('normalizedName: $normalizedName, ')
           ..write('category: $category, ')
@@ -2135,6 +2227,18 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _ownerIdMeta = const VerificationMeta(
+    'ownerId',
+  );
+  @override
+  late final GeneratedColumn<String> ownerId = GeneratedColumn<String>(
+    'owner_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(localOwnerId),
+  );
   static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
   late final GeneratedColumn<String> name = GeneratedColumn<String>(
@@ -2180,6 +2284,7 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
   @override
   List<GeneratedColumn> get $columns => [
     id,
+    ownerId,
     name,
     createdAt,
     updatedAt,
@@ -2201,6 +2306,12 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     } else if (isInserting) {
       context.missing(_idMeta);
+    }
+    if (data.containsKey('owner_id')) {
+      context.handle(
+        _ownerIdMeta,
+        ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta),
+      );
     }
     if (data.containsKey('name')) {
       context.handle(
@@ -2245,6 +2356,10 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
         DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
+      ownerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_id'],
+      )!,
       name: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}name'],
@@ -2272,12 +2387,14 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
 
 class Routine extends DataClass implements Insertable<Routine> {
   final String id;
+  final String ownerId;
   final String name;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
   const Routine({
     required this.id,
+    required this.ownerId,
     required this.name,
     required this.createdAt,
     required this.updatedAt,
@@ -2287,6 +2404,7 @@ class Routine extends DataClass implements Insertable<Routine> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
+    map['owner_id'] = Variable<String>(ownerId);
     map['name'] = Variable<String>(name);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -2299,6 +2417,7 @@ class Routine extends DataClass implements Insertable<Routine> {
   RoutinesCompanion toCompanion(bool nullToAbsent) {
     return RoutinesCompanion(
       id: Value(id),
+      ownerId: Value(ownerId),
       name: Value(name),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -2315,6 +2434,7 @@ class Routine extends DataClass implements Insertable<Routine> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return Routine(
       id: serializer.fromJson<String>(json['id']),
+      ownerId: serializer.fromJson<String>(json['ownerId']),
       name: serializer.fromJson<String>(json['name']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -2326,6 +2446,7 @@ class Routine extends DataClass implements Insertable<Routine> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
+      'ownerId': serializer.toJson<String>(ownerId),
       'name': serializer.toJson<String>(name),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -2335,12 +2456,14 @@ class Routine extends DataClass implements Insertable<Routine> {
 
   Routine copyWith({
     String? id,
+    String? ownerId,
     String? name,
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
   }) => Routine(
     id: id ?? this.id,
+    ownerId: ownerId ?? this.ownerId,
     name: name ?? this.name,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -2349,6 +2472,7 @@ class Routine extends DataClass implements Insertable<Routine> {
   Routine copyWithCompanion(RoutinesCompanion data) {
     return Routine(
       id: data.id.present ? data.id.value : this.id,
+      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
       name: data.name.present ? data.name.value : this.name,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -2360,6 +2484,7 @@ class Routine extends DataClass implements Insertable<Routine> {
   String toString() {
     return (StringBuffer('Routine(')
           ..write('id: $id, ')
+          ..write('ownerId: $ownerId, ')
           ..write('name: $name, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -2369,12 +2494,14 @@ class Routine extends DataClass implements Insertable<Routine> {
   }
 
   @override
-  int get hashCode => Object.hash(id, name, createdAt, updatedAt, deletedAt);
+  int get hashCode =>
+      Object.hash(id, ownerId, name, createdAt, updatedAt, deletedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Routine &&
           other.id == this.id &&
+          other.ownerId == this.ownerId &&
           other.name == this.name &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -2383,6 +2510,7 @@ class Routine extends DataClass implements Insertable<Routine> {
 
 class RoutinesCompanion extends UpdateCompanion<Routine> {
   final Value<String> id;
+  final Value<String> ownerId;
   final Value<String> name;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -2390,6 +2518,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
   final Value<int> rowid;
   const RoutinesCompanion({
     this.id = const Value.absent(),
+    this.ownerId = const Value.absent(),
     this.name = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -2398,6 +2527,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
   });
   RoutinesCompanion.insert({
     required String id,
+    this.ownerId = const Value.absent(),
     required String name,
     required DateTime createdAt,
     required DateTime updatedAt,
@@ -2409,6 +2539,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
        updatedAt = Value(updatedAt);
   static Insertable<Routine> custom({
     Expression<String>? id,
+    Expression<String>? ownerId,
     Expression<String>? name,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -2417,6 +2548,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
+      if (ownerId != null) 'owner_id': ownerId,
       if (name != null) 'name': name,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -2427,6 +2559,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
 
   RoutinesCompanion copyWith({
     Value<String>? id,
+    Value<String>? ownerId,
     Value<String>? name,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -2435,6 +2568,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
   }) {
     return RoutinesCompanion(
       id: id ?? this.id,
+      ownerId: ownerId ?? this.ownerId,
       name: name ?? this.name,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -2448,6 +2582,9 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     final map = <String, Expression>{};
     if (id.present) {
       map['id'] = Variable<String>(id.value);
+    }
+    if (ownerId.present) {
+      map['owner_id'] = Variable<String>(ownerId.value);
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
@@ -2471,6 +2608,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
   String toString() {
     return (StringBuffer('RoutinesCompanion(')
           ..write('id: $id, ')
+          ..write('ownerId: $ownerId, ')
           ..write('name: $name, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -2911,6 +3049,18 @@ class $ExercisePrsTable extends ExercisePrs
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _ownerIdMeta = const VerificationMeta(
+    'ownerId',
+  );
+  @override
+  late final GeneratedColumn<String> ownerId = GeneratedColumn<String>(
+    'owner_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(localOwnerId),
+  );
   static const VerificationMeta _templateIdMeta = const VerificationMeta(
     'templateId',
   );
@@ -2957,6 +3107,7 @@ class $ExercisePrsTable extends ExercisePrs
   @override
   List<GeneratedColumn> get $columns => [
     id,
+    ownerId,
     templateId,
     repCount,
     weight,
@@ -2978,6 +3129,12 @@ class $ExercisePrsTable extends ExercisePrs
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     } else if (isInserting) {
       context.missing(_idMeta);
+    }
+    if (data.containsKey('owner_id')) {
+      context.handle(
+        _ownerIdMeta,
+        ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta),
+      );
     }
     if (data.containsKey('template_id')) {
       context.handle(
@@ -3024,6 +3181,10 @@ class $ExercisePrsTable extends ExercisePrs
         DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
+      ownerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_id'],
+      )!,
       templateId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}template_id'],
@@ -3051,12 +3212,14 @@ class $ExercisePrsTable extends ExercisePrs
 
 class ExercisePr extends DataClass implements Insertable<ExercisePr> {
   final String id;
+  final String ownerId;
   final String templateId;
   final int repCount;
   final double weight;
   final DateTime date;
   const ExercisePr({
     required this.id,
+    required this.ownerId,
     required this.templateId,
     required this.repCount,
     required this.weight,
@@ -3066,6 +3229,7 @@ class ExercisePr extends DataClass implements Insertable<ExercisePr> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
+    map['owner_id'] = Variable<String>(ownerId);
     map['template_id'] = Variable<String>(templateId);
     map['rep_count'] = Variable<int>(repCount);
     map['weight'] = Variable<double>(weight);
@@ -3076,6 +3240,7 @@ class ExercisePr extends DataClass implements Insertable<ExercisePr> {
   ExercisePrsCompanion toCompanion(bool nullToAbsent) {
     return ExercisePrsCompanion(
       id: Value(id),
+      ownerId: Value(ownerId),
       templateId: Value(templateId),
       repCount: Value(repCount),
       weight: Value(weight),
@@ -3090,6 +3255,7 @@ class ExercisePr extends DataClass implements Insertable<ExercisePr> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return ExercisePr(
       id: serializer.fromJson<String>(json['id']),
+      ownerId: serializer.fromJson<String>(json['ownerId']),
       templateId: serializer.fromJson<String>(json['templateId']),
       repCount: serializer.fromJson<int>(json['repCount']),
       weight: serializer.fromJson<double>(json['weight']),
@@ -3101,6 +3267,7 @@ class ExercisePr extends DataClass implements Insertable<ExercisePr> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
+      'ownerId': serializer.toJson<String>(ownerId),
       'templateId': serializer.toJson<String>(templateId),
       'repCount': serializer.toJson<int>(repCount),
       'weight': serializer.toJson<double>(weight),
@@ -3110,12 +3277,14 @@ class ExercisePr extends DataClass implements Insertable<ExercisePr> {
 
   ExercisePr copyWith({
     String? id,
+    String? ownerId,
     String? templateId,
     int? repCount,
     double? weight,
     DateTime? date,
   }) => ExercisePr(
     id: id ?? this.id,
+    ownerId: ownerId ?? this.ownerId,
     templateId: templateId ?? this.templateId,
     repCount: repCount ?? this.repCount,
     weight: weight ?? this.weight,
@@ -3124,6 +3293,7 @@ class ExercisePr extends DataClass implements Insertable<ExercisePr> {
   ExercisePr copyWithCompanion(ExercisePrsCompanion data) {
     return ExercisePr(
       id: data.id.present ? data.id.value : this.id,
+      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
       templateId: data.templateId.present
           ? data.templateId.value
           : this.templateId,
@@ -3137,6 +3307,7 @@ class ExercisePr extends DataClass implements Insertable<ExercisePr> {
   String toString() {
     return (StringBuffer('ExercisePr(')
           ..write('id: $id, ')
+          ..write('ownerId: $ownerId, ')
           ..write('templateId: $templateId, ')
           ..write('repCount: $repCount, ')
           ..write('weight: $weight, ')
@@ -3146,12 +3317,14 @@ class ExercisePr extends DataClass implements Insertable<ExercisePr> {
   }
 
   @override
-  int get hashCode => Object.hash(id, templateId, repCount, weight, date);
+  int get hashCode =>
+      Object.hash(id, ownerId, templateId, repCount, weight, date);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is ExercisePr &&
           other.id == this.id &&
+          other.ownerId == this.ownerId &&
           other.templateId == this.templateId &&
           other.repCount == this.repCount &&
           other.weight == this.weight &&
@@ -3160,6 +3333,7 @@ class ExercisePr extends DataClass implements Insertable<ExercisePr> {
 
 class ExercisePrsCompanion extends UpdateCompanion<ExercisePr> {
   final Value<String> id;
+  final Value<String> ownerId;
   final Value<String> templateId;
   final Value<int> repCount;
   final Value<double> weight;
@@ -3167,6 +3341,7 @@ class ExercisePrsCompanion extends UpdateCompanion<ExercisePr> {
   final Value<int> rowid;
   const ExercisePrsCompanion({
     this.id = const Value.absent(),
+    this.ownerId = const Value.absent(),
     this.templateId = const Value.absent(),
     this.repCount = const Value.absent(),
     this.weight = const Value.absent(),
@@ -3175,6 +3350,7 @@ class ExercisePrsCompanion extends UpdateCompanion<ExercisePr> {
   });
   ExercisePrsCompanion.insert({
     required String id,
+    this.ownerId = const Value.absent(),
     required String templateId,
     required int repCount,
     required double weight,
@@ -3187,6 +3363,7 @@ class ExercisePrsCompanion extends UpdateCompanion<ExercisePr> {
        date = Value(date);
   static Insertable<ExercisePr> custom({
     Expression<String>? id,
+    Expression<String>? ownerId,
     Expression<String>? templateId,
     Expression<int>? repCount,
     Expression<double>? weight,
@@ -3195,6 +3372,7 @@ class ExercisePrsCompanion extends UpdateCompanion<ExercisePr> {
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
+      if (ownerId != null) 'owner_id': ownerId,
       if (templateId != null) 'template_id': templateId,
       if (repCount != null) 'rep_count': repCount,
       if (weight != null) 'weight': weight,
@@ -3205,6 +3383,7 @@ class ExercisePrsCompanion extends UpdateCompanion<ExercisePr> {
 
   ExercisePrsCompanion copyWith({
     Value<String>? id,
+    Value<String>? ownerId,
     Value<String>? templateId,
     Value<int>? repCount,
     Value<double>? weight,
@@ -3213,6 +3392,7 @@ class ExercisePrsCompanion extends UpdateCompanion<ExercisePr> {
   }) {
     return ExercisePrsCompanion(
       id: id ?? this.id,
+      ownerId: ownerId ?? this.ownerId,
       templateId: templateId ?? this.templateId,
       repCount: repCount ?? this.repCount,
       weight: weight ?? this.weight,
@@ -3226,6 +3406,9 @@ class ExercisePrsCompanion extends UpdateCompanion<ExercisePr> {
     final map = <String, Expression>{};
     if (id.present) {
       map['id'] = Variable<String>(id.value);
+    }
+    if (ownerId.present) {
+      map['owner_id'] = Variable<String>(ownerId.value);
     }
     if (templateId.present) {
       map['template_id'] = Variable<String>(templateId.value);
@@ -3249,6 +3432,7 @@ class ExercisePrsCompanion extends UpdateCompanion<ExercisePr> {
   String toString() {
     return (StringBuffer('ExercisePrsCompanion(')
           ..write('id: $id, ')
+          ..write('ownerId: $ownerId, ')
           ..write('templateId: $templateId, ')
           ..write('repCount: $repCount, ')
           ..write('weight: $weight, ')
@@ -3273,13 +3457,17 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $ExercisePrsTable exercisePrs = $ExercisePrsTable(this);
+  late final Index idxWorkoutsOwnerStatusDate = Index(
+    'idx_workouts_owner_status_date',
+    'CREATE INDEX idx_workouts_owner_status_date ON workouts (owner_id, status, date)',
+  );
   late final Index idxWorkoutsStatusDate = Index(
     'idx_workouts_status_date',
     'CREATE INDEX idx_workouts_status_date ON workouts (status, date)',
   );
-  late final Index idxExerciseTemplatesName = Index(
-    'idx_exercise_templates_name',
-    'CREATE UNIQUE INDEX idx_exercise_templates_name ON exercise_templates (normalized_name)',
+  late final Index idxExerciseTemplatesOwnerName = Index(
+    'idx_exercise_templates_owner_name',
+    'CREATE UNIQUE INDEX idx_exercise_templates_owner_name ON exercise_templates (owner_id, normalized_name)',
   );
   late final Index idxExercisesWorkout = Index(
     'idx_exercises_workout',
@@ -3289,13 +3477,17 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_workout_sets_exercise',
     'CREATE INDEX idx_workout_sets_exercise ON workout_sets (exercise_id)',
   );
+  late final Index idxRoutinesOwner = Index(
+    'idx_routines_owner',
+    'CREATE INDEX idx_routines_owner ON routines (owner_id)',
+  );
   late final Index idxRoutineExercisesRoutine = Index(
     'idx_routine_exercises_routine',
     'CREATE INDEX idx_routine_exercises_routine ON routine_exercises (routine_id)',
   );
-  late final Index idxExercisePrsTemplate = Index(
-    'idx_exercise_prs_template',
-    'CREATE INDEX idx_exercise_prs_template ON exercise_prs (template_id)',
+  late final Index idxExercisePrsOwnerTemplate = Index(
+    'idx_exercise_prs_owner_template',
+    'CREATE INDEX idx_exercise_prs_owner_template ON exercise_prs (owner_id, template_id)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -3310,12 +3502,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     routines,
     routineExercises,
     exercisePrs,
+    idxWorkoutsOwnerStatusDate,
     idxWorkoutsStatusDate,
-    idxExerciseTemplatesName,
+    idxExerciseTemplatesOwnerName,
     idxExercisesWorkout,
     idxWorkoutSetsExercise,
+    idxRoutinesOwner,
     idxRoutineExercisesRoutine,
-    idxExercisePrsTemplate,
+    idxExercisePrsOwnerTemplate,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -3367,6 +3561,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
 typedef $$WorkoutsTableCreateCompanionBuilder =
     WorkoutsCompanion Function({
       required String id,
+      Value<String> ownerId,
       required String name,
       required DateTime date,
       required DateTime createdAt,
@@ -3381,6 +3576,7 @@ typedef $$WorkoutsTableCreateCompanionBuilder =
 typedef $$WorkoutsTableUpdateCompanionBuilder =
     WorkoutsCompanion Function({
       Value<String> id,
+      Value<String> ownerId,
       Value<String> name,
       Value<DateTime> date,
       Value<DateTime> createdAt,
@@ -3427,6 +3623,11 @@ class $$WorkoutsTableFilterComposer
   });
   ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3515,6 +3716,11 @@ class $$WorkoutsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get name => $composableBuilder(
     column: $table.name,
     builder: (column) => ColumnOrderings(column),
@@ -3572,6 +3778,9 @@ class $$WorkoutsTableAnnotationComposer
   });
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerId =>
+      $composableBuilder(column: $table.ownerId, builder: (column) => column);
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
@@ -3661,6 +3870,7 @@ class $$WorkoutsTableTableManager
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
+                Value<String> ownerId = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<DateTime> date = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -3673,6 +3883,7 @@ class $$WorkoutsTableTableManager
                 Value<int> rowid = const Value.absent(),
               }) => WorkoutsCompanion(
                 id: id,
+                ownerId: ownerId,
                 name: name,
                 date: date,
                 createdAt: createdAt,
@@ -3687,6 +3898,7 @@ class $$WorkoutsTableTableManager
           createCompanionCallback:
               ({
                 required String id,
+                Value<String> ownerId = const Value.absent(),
                 required String name,
                 required DateTime date,
                 required DateTime createdAt,
@@ -3699,6 +3911,7 @@ class $$WorkoutsTableTableManager
                 Value<int> rowid = const Value.absent(),
               }) => WorkoutsCompanion.insert(
                 id: id,
+                ownerId: ownerId,
                 name: name,
                 date: date,
                 createdAt: createdAt,
@@ -3769,6 +3982,7 @@ typedef $$WorkoutsTableProcessedTableManager =
 typedef $$ExerciseTemplatesTableCreateCompanionBuilder =
     ExerciseTemplatesCompanion Function({
       required String id,
+      Value<String> ownerId,
       required String name,
       required String normalizedName,
       Value<String?> category,
@@ -3781,6 +3995,7 @@ typedef $$ExerciseTemplatesTableCreateCompanionBuilder =
 typedef $$ExerciseTemplatesTableUpdateCompanionBuilder =
     ExerciseTemplatesCompanion Function({
       Value<String> id,
+      Value<String> ownerId,
       Value<String> name,
       Value<String> normalizedName,
       Value<String?> category,
@@ -3872,6 +4087,11 @@ class $$ExerciseTemplatesTableFilterComposer
   });
   ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4000,6 +4220,11 @@ class $$ExerciseTemplatesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get name => $composableBuilder(
     column: $table.name,
     builder: (column) => ColumnOrderings(column),
@@ -4047,6 +4272,9 @@ class $$ExerciseTemplatesTableAnnotationComposer
   });
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerId =>
+      $composableBuilder(column: $table.ownerId, builder: (column) => column);
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
@@ -4187,6 +4415,7 @@ class $$ExerciseTemplatesTableTableManager
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
+                Value<String> ownerId = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<String> normalizedName = const Value.absent(),
                 Value<String?> category = const Value.absent(),
@@ -4197,6 +4426,7 @@ class $$ExerciseTemplatesTableTableManager
                 Value<int> rowid = const Value.absent(),
               }) => ExerciseTemplatesCompanion(
                 id: id,
+                ownerId: ownerId,
                 name: name,
                 normalizedName: normalizedName,
                 category: category,
@@ -4209,6 +4439,7 @@ class $$ExerciseTemplatesTableTableManager
           createCompanionCallback:
               ({
                 required String id,
+                Value<String> ownerId = const Value.absent(),
                 required String name,
                 required String normalizedName,
                 Value<String?> category = const Value.absent(),
@@ -4219,6 +4450,7 @@ class $$ExerciseTemplatesTableTableManager
                 Value<int> rowid = const Value.absent(),
               }) => ExerciseTemplatesCompanion.insert(
                 id: id,
+                ownerId: ownerId,
                 name: name,
                 normalizedName: normalizedName,
                 category: category,
@@ -5334,6 +5566,7 @@ typedef $$AppSettingsTableProcessedTableManager =
 typedef $$RoutinesTableCreateCompanionBuilder =
     RoutinesCompanion Function({
       required String id,
+      Value<String> ownerId,
       required String name,
       required DateTime createdAt,
       required DateTime updatedAt,
@@ -5343,6 +5576,7 @@ typedef $$RoutinesTableCreateCompanionBuilder =
 typedef $$RoutinesTableUpdateCompanionBuilder =
     RoutinesCompanion Function({
       Value<String> id,
+      Value<String> ownerId,
       Value<String> name,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -5386,6 +5620,11 @@ class $$RoutinesTableFilterComposer
   });
   ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5449,6 +5688,11 @@ class $$RoutinesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get name => $composableBuilder(
     column: $table.name,
     builder: (column) => ColumnOrderings(column),
@@ -5481,6 +5725,9 @@ class $$RoutinesTableAnnotationComposer
   });
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerId =>
+      $composableBuilder(column: $table.ownerId, builder: (column) => column);
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
@@ -5549,6 +5796,7 @@ class $$RoutinesTableTableManager
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
+                Value<String> ownerId = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -5556,6 +5804,7 @@ class $$RoutinesTableTableManager
                 Value<int> rowid = const Value.absent(),
               }) => RoutinesCompanion(
                 id: id,
+                ownerId: ownerId,
                 name: name,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -5565,6 +5814,7 @@ class $$RoutinesTableTableManager
           createCompanionCallback:
               ({
                 required String id,
+                Value<String> ownerId = const Value.absent(),
                 required String name,
                 required DateTime createdAt,
                 required DateTime updatedAt,
@@ -5572,6 +5822,7 @@ class $$RoutinesTableTableManager
                 Value<int> rowid = const Value.absent(),
               }) => RoutinesCompanion.insert(
                 id: id,
+                ownerId: ownerId,
                 name: name,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -6074,6 +6325,7 @@ typedef $$RoutineExercisesTableProcessedTableManager =
 typedef $$ExercisePrsTableCreateCompanionBuilder =
     ExercisePrsCompanion Function({
       required String id,
+      Value<String> ownerId,
       required String templateId,
       required int repCount,
       required double weight,
@@ -6083,6 +6335,7 @@ typedef $$ExercisePrsTableCreateCompanionBuilder =
 typedef $$ExercisePrsTableUpdateCompanionBuilder =
     ExercisePrsCompanion Function({
       Value<String> id,
+      Value<String> ownerId,
       Value<String> templateId,
       Value<int> repCount,
       Value<double> weight,
@@ -6124,6 +6377,11 @@ class $$ExercisePrsTableFilterComposer
   });
   ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6180,6 +6438,11 @@ class $$ExercisePrsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get repCount => $composableBuilder(
     column: $table.repCount,
     builder: (column) => ColumnOrderings(column),
@@ -6230,6 +6493,9 @@ class $$ExercisePrsTableAnnotationComposer
   });
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerId =>
+      $composableBuilder(column: $table.ownerId, builder: (column) => column);
 
   GeneratedColumn<int> get repCount =>
       $composableBuilder(column: $table.repCount, builder: (column) => column);
@@ -6294,6 +6560,7 @@ class $$ExercisePrsTableTableManager
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
+                Value<String> ownerId = const Value.absent(),
                 Value<String> templateId = const Value.absent(),
                 Value<int> repCount = const Value.absent(),
                 Value<double> weight = const Value.absent(),
@@ -6301,6 +6568,7 @@ class $$ExercisePrsTableTableManager
                 Value<int> rowid = const Value.absent(),
               }) => ExercisePrsCompanion(
                 id: id,
+                ownerId: ownerId,
                 templateId: templateId,
                 repCount: repCount,
                 weight: weight,
@@ -6310,6 +6578,7 @@ class $$ExercisePrsTableTableManager
           createCompanionCallback:
               ({
                 required String id,
+                Value<String> ownerId = const Value.absent(),
                 required String templateId,
                 required int repCount,
                 required double weight,
@@ -6317,6 +6586,7 @@ class $$ExercisePrsTableTableManager
                 Value<int> rowid = const Value.absent(),
               }) => ExercisePrsCompanion.insert(
                 id: id,
+                ownerId: ownerId,
                 templateId: templateId,
                 repCount: repCount,
                 weight: weight,

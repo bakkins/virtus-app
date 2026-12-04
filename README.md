@@ -36,13 +36,22 @@ Re-run `adb reverse` after restarting the emulator.
 
 ### Workout sync
 
-Sync runs only for signed-in users and only includes completed workouts plus their exercises/sets. Drafts, settings, goals, and routines stay local.
+Sync runs only for signed-in users and only includes completed workouts plus their exercises/sets. Drafts, settings, goals, and routines stay local to the current account.
 
 - On sign-in, the app syncs automatically.
 - Use **Settings -> Workout sync -> Sync now** for a manual sync.
 - Conflicts use last-updated-wins.
 - Deleted workouts are synced as tombstones so they stay deleted on other devices.
 - Signed-out and unconfigured apps remain fully offline.
+
+#### Local account isolation
+
+Local SQLite rows are tagged with their owner, so multiple accounts can share one device without seeing each other's workouts, routines, templates, PRs, profile, goals, or sync timestamp.
+
+- Data created while signed out belongs to a device-local bucket.
+- The first account to sign in claims that local bucket.
+- Later accounts get their own bucket; signing out returns to a fresh local bucket instead of exposing the previous account's data.
+- Sync only uploads workouts from the current account's bucket.
 
 ### User profile
 
