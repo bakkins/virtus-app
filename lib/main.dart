@@ -22,6 +22,7 @@ import 'package:virtus_app/repositories/supabase_sync_repository.dart';
 import 'package:virtus_app/repositories/sync_repository.dart';
 import 'package:virtus_app/repositories/workout_repository.dart';
 import 'package:virtus_app/screens/home_screen.dart';
+import 'package:virtus_app/screens/profile_screen.dart';
 import 'package:virtus_app/services/image_picker_service.dart';
 import 'package:virtus_app/theme/app_theme.dart';
 
@@ -145,9 +146,13 @@ class MainApp extends StatefulWidget {
 }
 
 class _MainAppState extends State<MainApp> {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   ThemeMode _themeMode = ThemeMode.system;
   StreamSubscription<AuthUser?>? _authSubscription;
   int _scopeRevision = 0;
+  int _profileRevision = 0;
+  bool _openingProfileSetup = false;
+  bool _profileSetupRequested = false;
   late Workout? _initialWorkout = widget.initialWorkout;
 
   @override
@@ -185,6 +190,49 @@ class _MainAppState extends State<MainApp> {
       _initialWorkout = null;
       _scopeRevision++;
     });
+
+    if (_profileSetupRequested && user != null) {
+      _profileSetupRequested = false;
+      await _openProfileSetup();
+    }
+  }
+
+  void _onSignedUp() {
+    final user = widget.authRepository.currentUser;
+    if (user == null) return;
+
+    _profileSetupRequested = true;
+    final scope = widget.accountScope;
+    if (scope == null || scope.ownerId == user.id) {
+      _profileSetupRequested = false;
+      _openProfileSetup();
+    }
+  }
+
+  Future<void> _openProfileSetup() async {
+    if (_openingProfileSetup) return;
+    final navigator = _navigatorKey.currentState;
+    if (navigator == null) return;
+
+    _openingProfileSetup = true;
+    try {
+      await navigator.push<bool>(
+        MaterialPageRoute(
+          builder: (_) => ProfileScreen(
+            profileRepository: widget.profileRepository,
+            authRepository: widget.authRepository,
+            friendsRepository: widget.friendsRepository,
+            profileContentRepository: widget.profileContentRepository,
+            routineRepository: widget.routineRepository,
+            imagePicker: widget.imagePicker,
+          ),
+        ),
+      );
+      if (!mounted) return;
+      setState(() => _profileRevision++);
+    } finally {
+      _openingProfileSetup = false;
+    }
   }
 
   Future<void> _changeThemeMode(ThemeMode mode) async {
@@ -197,6 +245,7 @@ class _MainAppState extends State<MainApp> {
   Widget build(BuildContext context) {
     final scope = widget.accountScope;
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: _themeMode,
@@ -218,6 +267,8 @@ class _MainAppState extends State<MainApp> {
         initialWorkout: _initialWorkout,
         themeMode: _themeMode,
         onThemeModeChanged: _changeThemeMode,
+        onSignedUp: _onSignedUp,
+        profileRevision: _profileRevision,
       ),
     );
   }

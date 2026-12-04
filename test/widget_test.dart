@@ -896,6 +896,13 @@ void main() {
     await tester.tap(signUpButton);
     await tester.pumpAndSettle();
 
+    // A new account goes straight to profile setup.
+    expect(find.byKey(const Key('profile-form')), findsOneWidget);
+    expect(find.byKey(const Key('profile-name-field')), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
     expect(find.text('new@example.com', skipOffstage: false), findsOneWidget);
     expect(
       find.byKey(const Key('account-sign-out-button'), skipOffstage: false),
@@ -1141,6 +1148,59 @@ void main() {
     expect(find.byKey(const Key('profile-name-field')), findsOneWidget);
     expect(find.byKey(const Key('profile-bio-field')), findsOneWidget);
     expect(find.byKey(const Key('profile-save-button')), findsOneWidget);
+  });
+
+  testWidgets('signed-out profile asks for sign in and can go back', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository();
+    addTearDown(auth.dispose);
+    await pumpApp(tester, authRepository: auth);
+
+    await tester.tap(find.byKey(const Key('profile-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('signed-out-profile-dialog')), findsOneWidget);
+    expect(find.text('Sign in required'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('signed-out-profile-back')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('signed-out-profile-dialog')), findsNothing);
+    expect(find.byKey(const Key('profile-form')), findsNothing);
+  });
+
+  testWidgets('signed-out profile can open the sign in screen', (tester) async {
+    final auth = FakeAuthRepository();
+    addTearDown(auth.dispose);
+    await pumpApp(tester, authRepository: auth);
+
+    await tester.tap(find.byKey(const Key('profile-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('signed-out-profile-sign-in')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('sign-in-screen')), findsOneWidget);
+    expect(find.byKey(const Key('account-email-field')), findsOneWidget);
+    expect(find.byKey(const Key('profile-form')), findsNothing);
+
+    await tester.enterText(
+      find.byKey(const Key('account-email-field')),
+      'returning@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const Key('account-password-field')),
+      'password',
+    );
+    await tester.pumpAndSettle();
+    final signInButton = find.byKey(const Key('account-sign-in-button'));
+    await tester.ensureVisible(signInButton);
+    await tester.pumpAndSettle();
+    await tester.tap(signInButton);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('sign-in-screen')), findsNothing);
+    expect(find.byKey(const Key('profile-button')), findsOneWidget);
   });
 
   testWidgets('profile screen shows saved values', (tester) async {

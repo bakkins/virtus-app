@@ -7,9 +7,16 @@ import 'package:virtus_app/theme/theme_extensions.dart';
 import 'package:virtus_app/widgets/common/app_card.dart';
 
 class AccountSection extends StatefulWidget {
-  const AccountSection({super.key, required this.repository});
+  const AccountSection({
+    super.key,
+    required this.repository,
+    this.onSignedIn,
+    this.onSignedUp,
+  });
 
   final AuthRepository repository;
+  final VoidCallback? onSignedIn;
+  final VoidCallback? onSignedUp;
 
   @override
   State<AccountSection> createState() => _AccountSectionState();
@@ -90,6 +97,7 @@ class _AccountSectionState extends State<AccountSection> {
       _user = widget.repository.currentUser;
       _passwordController.clear();
     });
+    widget.onSignedIn?.call();
   }
 
   Future<void> _signUp() async {
@@ -98,15 +106,23 @@ class _AccountSectionState extends State<AccountSection> {
     final success = await _runAuth(
       () => widget.repository.signUp(email: email, password: password),
     );
-    if (!success || !mounted) return;
+    if (!success) return;
+
+    final signedInUser = widget.repository.currentUser;
+    if (!mounted) {
+      if (signedInUser != null) widget.onSignedUp?.call();
+      return;
+    }
 
     setState(() {
-      _user = widget.repository.currentUser;
+      _user = signedInUser;
       _passwordController.clear();
-      if (_user == null) {
+      if (signedInUser == null) {
         _info = 'Account created. Check your email to confirm sign-in.';
       }
     });
+
+    if (signedInUser != null) widget.onSignedUp?.call();
   }
 
   Future<void> _signOut() async {

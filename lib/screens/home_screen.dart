@@ -16,6 +16,7 @@ import 'package:virtus_app/screens/history_screen.dart';
 import 'package:virtus_app/screens/profile_screen.dart';
 import 'package:virtus_app/screens/routines_screen.dart';
 import 'package:virtus_app/screens/settings_screen.dart';
+import 'package:virtus_app/screens/sign_in_screen.dart';
 import 'package:virtus_app/screens/statistics_view.dart';
 import 'package:virtus_app/screens/workout_view.dart';
 import 'package:virtus_app/services/image_picker_service.dart';
@@ -41,6 +42,8 @@ class HomeScreen extends StatefulWidget {
     this.imagePicker = const NoopImagePickerService(),
     required this.themeMode,
     required this.onThemeModeChanged,
+    this.onSignedUp,
+    this.profileRevision = 0,
     this.initialWorkout,
   });
 
@@ -57,6 +60,8 @@ class HomeScreen extends StatefulWidget {
   final ImagePickerService imagePicker;
   final ThemeMode themeMode;
   final Future<void> Function(ThemeMode) onThemeModeChanged;
+  final VoidCallback? onSignedUp;
+  final int profileRevision;
   final Workout? initialWorkout;
 
   @override
@@ -88,6 +93,14 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.profileRevision != oldWidget.profileRevision) {
+      _loadProfile();
+    }
   }
 
   Future<void> _loadCurrentWorkout() async {
@@ -150,7 +163,49 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<bool> _confirmSignInForProfile() async {
+    final goToSignIn = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const Key('signed-out-profile-dialog'),
+        title: const Text('Sign in required'),
+        content: const Text(
+          'You need to sign in to view and edit your profile.',
+        ),
+        actions: [
+          TextButton(
+            key: const Key('signed-out-profile-back'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Go back'),
+          ),
+          FilledButton(
+            key: const Key('signed-out-profile-sign-in'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Go to sign in'),
+          ),
+        ],
+      ),
+    );
+    return goToSignIn ?? false;
+  }
+
   Future<void> _openProfile() async {
+    if (widget.authRepository.isConfigured &&
+        widget.authRepository.currentUser == null) {
+      final goToSignIn = await _confirmSignInForProfile();
+      if (!goToSignIn || !mounted) return;
+
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => SignInScreen(
+            repository: widget.authRepository,
+            onSignedUp: widget.onSignedUp,
+          ),
+        ),
+      );
+      return;
+    }
+
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => ProfileScreen(
@@ -371,6 +426,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 profileContentRepository: widget.profileContentRepository,
                 activityRepository: widget.activityRepository,
                 routineRepository: widget.routineRepository,
+                onSignedUp: widget.onSignedUp,
                 onGoalsSaved: _goalsChanged,
                 themeMode: widget.themeMode,
                 onThemeModeChanged: widget.onThemeModeChanged,

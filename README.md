@@ -59,10 +59,12 @@ Local SQLite rows are tagged with their owner, so multiple accounts can share on
 
 Tap the avatar button in the top bar to edit your profile.
 
+- New accounts go straight to profile setup after signing up.
+- On a configured build, tapping the profile button while signed out asks you to sign in or create an account.
 - Display name, bio, and avatar photo are stored locally first.
 - When signed in, profile changes sync to the `profiles` table and avatar photos upload to the public `avatars` Storage bucket.
 - Profile sync uses last-updated-wins, so the newest edit across devices wins.
-- Signed-out users can still set a display name, bio, and initials avatar locally.
+- In fully offline/unconfigured mode, you can still set a display name, bio, and initials avatar locally.
 - Avatar photos require sign-in because they are uploaded to Supabase Storage.
 
 ### Usernames, friends, and sharing

@@ -24,6 +24,7 @@ class SettingsScreen extends StatefulWidget {
     this.profileContentRepository = const NoopProfileContentRepository(),
     this.activityRepository = const NoopActivityRepository(),
     this.routineRepository,
+    this.onSignedUp,
     required this.onGoalsSaved,
     required this.themeMode,
     required this.onThemeModeChanged,
@@ -36,6 +37,7 @@ class SettingsScreen extends StatefulWidget {
   final ProfileContentRepository profileContentRepository;
   final ActivityRepository activityRepository;
   final RoutineRepository? routineRepository;
+  final VoidCallback? onSignedUp;
   final VoidCallback onGoalsSaved;
   final ThemeMode themeMode;
   final Future<void> Function(ThemeMode) onThemeModeChanged;
@@ -182,7 +184,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         SizedBox(height: tokens.spacing.lg),
         const SectionTitle('Account', style: SectionTitleStyle.compact),
         SizedBox(height: tokens.spacing.sm),
-        AccountSection(repository: widget.authRepository),
+        AccountSection(
+          repository: widget.authRepository,
+          onSignedUp: widget.onSignedUp,
+        ),
         SizedBox(height: tokens.spacing.md),
         SyncSection(
           authRepository: widget.authRepository,
