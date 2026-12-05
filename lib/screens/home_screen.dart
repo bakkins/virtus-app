@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:virtus_app/data/local_data_service.dart';
 import 'package:virtus_app/models/routine.dart';
 import 'package:virtus_app/models/user_profile.dart';
 import 'package:virtus_app/models/workout.dart';
@@ -17,6 +18,7 @@ import 'package:virtus_app/repositories/sync_repository.dart';
 import 'package:virtus_app/repositories/workout_repository.dart';
 import 'package:virtus_app/screens/history_screen.dart';
 import 'package:virtus_app/screens/notifications_screen.dart';
+import 'package:virtus_app/screens/onboarding_screen.dart';
 import 'package:virtus_app/screens/profile_screen.dart';
 import 'package:virtus_app/screens/routines_screen.dart';
 import 'package:virtus_app/screens/settings_screen.dart';
@@ -50,6 +52,8 @@ class HomeScreen extends StatefulWidget {
     this.onSignedUp,
     this.profileRevision = 0,
     this.initialWorkout,
+    this.enableOnboarding = false,
+    this.localDataService,
   });
 
   final WorkoutRepository repository;
@@ -69,6 +73,8 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onSignedUp;
   final int profileRevision;
   final Workout? initialWorkout;
+  final bool enableOnboarding;
+  final LocalDataService? localDataService;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -98,6 +104,29 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (widget.initialWorkout == null) {
       _loadCurrentWorkout();
     }
+    if (widget.enableOnboarding) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _maybeShowOnboarding(),
+      );
+    }
+  }
+
+  Future<void> _maybeShowOnboarding() async {
+    if (!widget.enableOnboarding) return;
+    final complete = await widget.settingsRepository.isOnboardingComplete();
+    if (!mounted || complete) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => OnboardingScreen(
+          settingsRepository: widget.settingsRepository,
+          authRepository: widget.authRepository,
+          onSignedUp: widget.onSignedUp,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    _loadProfile();
+    _loadUnreadNotifications();
   }
 
   @override
@@ -112,6 +141,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _loadUnreadNotifications();
+      _syncInBackground();
     }
   }
 
@@ -133,6 +163,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final profile = await widget.profileRepository.load();
     if (!mounted) return;
     setState(() => _profile = profile);
+  }
+
+  Future<void> _syncInBackground() async {
+    final repository = widget.syncRepository;
+    if (!repository.isAvailable) return;
+    try {
+      await repository.syncNow();
+      if (!mounted) return;
+      _loadUnreadNotifications();
+    } on Object {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Saved locally. Sync failed, try again from Settings.'),
+        ),
+      );
+    }
   }
 
   Future<void> _loadUnreadNotifications() async {
@@ -191,6 +238,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     _controller.invalidateHints();
     setState(() => _exerciseRevision++);
+    _syncInBackground();
   }
 
   void _goalsChanged() {
@@ -198,7 +246,35 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     setState(() => _goalsRevision++);
   }
 
+  void _onLocalDataCleared() {
+    if (!mounted) return;
+    _controller.replaceWorkout(null);
+    _loadProfile();
+    setState(() {
+      _goalsRevision++;
+      _exerciseRevision++;
+    });
+  }
+
   Future<void> _finishWorkout() async {
+    if (!_controller.hasValidSet) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Add at least one set with reps before finishing.'),
+        ),
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => _FinishWorkoutDialog(
+        exerciseCount: _controller.exercises.length,
+        setCount: _controller.workout.totalSets,
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
     if (!await _ensureBodyweight()) return;
     final saved = await _controller.finishWorkout();
     if (!mounted) return;
@@ -210,15 +286,53 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
       ),
     );
+    if (saved) _syncInBackground();
+  }
+
+  Future<void> _renameWorkout() async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => _WorkoutNameDialog(initialName: _controller.workout.name),
+    );
+    if (name == null || !mounted) return;
+    _controller.renameWorkout(name);
+  }
+
+  Future<void> _discardWorkout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Discard workout?'),
+        content: const Text(
+          'This removes the current draft. Finished workouts in history are '
+          'not affected.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _controller.discardWorkout();
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Workout discarded')));
   }
 
   Future<bool> _ensureBodyweight() async {
     if (_controller.workout.bodyweight != null) return true;
-
-    final needsBodyweight = _controller.exercises.any(
-      (exercise) => exercise.exerciseType.usesBodyweight,
-    );
-    if (!needsBodyweight) return true;
+    if (!_controller.needsBodyweight) return true;
 
     final last = await widget.settingsRepository.loadBodyweight();
     if (!mounted) return false;
@@ -327,6 +441,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           repository: widget.routineRepository,
           statisticsRepository: widget.statisticsRepository,
           onTemplatesChanged: _templatesChanged,
+          onRoutinesChanged: _syncInBackground,
         ),
       ),
     );
@@ -348,6 +463,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               (e) => RoutineExercise(
                 name: e.name,
                 setCount: e.sets.isEmpty ? 1 : e.sets.length,
+                exerciseType: e.exerciseType,
               ),
             )
             .toList(),
@@ -358,6 +474,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text('Saved as routine "$name"')));
+    _syncInBackground();
   }
 
   Future<void> _startRoutine() async {
@@ -447,55 +564,63 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             children: [
               Column(
                 children: [
+                  if (widget.authRepository.isConfigured &&
+                      widget.authRepository.currentUser != null &&
+                      _profile.username == null &&
+                      _profile.displayName.trim().isNotEmpty)
+                    _ProfileSetupBanner(onTap: _openProfile),
                   TodayPlanCard(
                     exercises: _controller.exercises,
                     date: _controller.workout.date,
+                    name: _controller.workout.name,
+                    onRename: _renameWorkout,
                   ),
                   Padding(
                     padding: EdgeInsets.symmetric(
                       horizontal: tokens.spacing.lg,
                       vertical: tokens.spacing.xs,
                     ),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            key: const Key('start-routine-button'),
-                            icon: const Icon(Icons.play_arrow),
-                            label: const Text('Start routine'),
-                            onPressed: _startRoutine,
-                          ),
-                        ),
-                        SizedBox(width: tokens.spacing.sm),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            key: const Key('repeat-last-workout-button'),
-                            icon: const Icon(Icons.replay),
-                            label: const Text('Repeat last'),
-                            onPressed: _repeatLastWorkout,
-                          ),
-                        ),
-                        SizedBox(width: tokens.spacing.sm),
-                        Expanded(
-                          child: _controller.startedFromRoutine
-                              ? Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(
-                                    'From routine: '
-                                    '${_controller.sourceRoutineName}',
-                                    key: const Key('routine-source-label'),
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodySmall,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                )
-                              : OutlinedButton.icon(
-                                  key: const Key('save-as-routine-button'),
-                                  icon: const Icon(Icons.bookmark_add),
-                                  label: const Text('Save as routine'),
-                                  onPressed: _saveAsRoutine,
-                                ),
+                        Wrap(
+                          spacing: tokens.spacing.sm,
+                          runSpacing: tokens.spacing.xs,
+                          children: [
+                            OutlinedButton.icon(
+                              key: const Key('start-routine-button'),
+                              icon: const Icon(Icons.play_arrow),
+                              label: const Text('Start routine'),
+                              onPressed: _startRoutine,
+                            ),
+                            OutlinedButton.icon(
+                              key: const Key('repeat-last-workout-button'),
+                              icon: const Icon(Icons.replay),
+                              label: const Text('Repeat last'),
+                              onPressed: _repeatLastWorkout,
+                            ),
+                            if (_controller.startedFromRoutine)
+                              Text(
+                                'From routine: ${_controller.sourceRoutineName}',
+                                key: const Key('routine-source-label'),
+                                style: Theme.of(context).textTheme.bodySmall,
+                                overflow: TextOverflow.ellipsis,
+                              )
+                            else
+                              OutlinedButton.icon(
+                                key: const Key('save-as-routine-button'),
+                                icon: const Icon(Icons.bookmark_add),
+                                label: const Text('Save as routine'),
+                                onPressed: _saveAsRoutine,
+                              ),
+                            if (_controller.hasContent)
+                              OutlinedButton.icon(
+                                key: const Key('discard-workout-button'),
+                                icon: const Icon(Icons.delete_sweep_outlined),
+                                label: const Text('Discard'),
+                                onPressed: _discardWorkout,
+                              ),
+                          ],
                         ),
                       ],
                     ),
@@ -528,7 +653,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 profileContentRepository: widget.profileContentRepository,
                 activityRepository: widget.activityRepository,
                 routineRepository: widget.routineRepository,
+                workoutRepository: widget.repository,
+                statisticsRepository: widget.statisticsRepository,
+                profileRepository: widget.profileRepository,
+                localDataService: widget.localDataService,
                 onSignedUp: widget.onSignedUp,
+                onLocalDataCleared: _onLocalDataCleared,
                 onGoalsSaved: _goalsChanged,
                 themeMode: widget.themeMode,
                 onThemeModeChanged: widget.onThemeModeChanged,
@@ -537,6 +667,126 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         );
       },
+    );
+  }
+}
+
+class _ProfileSetupBanner extends StatelessWidget {
+  const _ProfileSetupBanner({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Material(
+        color: Theme.of(context).colorScheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          key: const Key('profile-setup-banner'),
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                const Icon(Icons.person_outline),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Choose a username so friends can find and add you.',
+                  ),
+                ),
+                TextButton(onPressed: onTap, child: const Text('Set up')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WorkoutNameDialog extends StatefulWidget {
+  const _WorkoutNameDialog({required this.initialName});
+
+  final String initialName;
+
+  @override
+  State<_WorkoutNameDialog> createState() => _WorkoutNameDialogState();
+}
+
+class _WorkoutNameDialogState extends State<_WorkoutNameDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialName,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Workout name'),
+      content: TextField(
+        key: const Key('workout-name-field'),
+        controller: _controller,
+        autofocus: true,
+        decoration: const InputDecoration(
+          labelText: 'Name',
+          border: OutlineInputBorder(),
+        ),
+        onSubmitted: (value) => Navigator.of(context).pop(value),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('workout-name-save'),
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+class _FinishWorkoutDialog extends StatelessWidget {
+  const _FinishWorkoutDialog({
+    required this.exerciseCount,
+    required this.setCount,
+  });
+
+  final int exerciseCount;
+  final int setCount;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Finish workout?'),
+      content: Text(
+        '$exerciseCount ${exerciseCount == 1 ? 'exercise' : 'exercises'} · '
+        '$setCount ${setCount == 1 ? 'set' : 'sets'}\n\n'
+        'This saves the workout to history and starts a new draft.',
+      ),
+      actions: [
+        TextButton(
+          key: const Key('finish-workout-cancel'),
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Keep editing'),
+        ),
+        FilledButton(
+          key: const Key('finish-workout-confirm'),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Finish'),
+        ),
+      ],
     );
   }
 }

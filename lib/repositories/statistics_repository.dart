@@ -212,6 +212,7 @@ class DriftStatisticsRepository implements StatisticsRepository {
 
   @override
   Future<List<SetProgress>> exerciseHistory(String templateId) async {
+    final fallbackBodyweight = await _loadBodyweight();
     final query =
         _db.select(_db.workoutSets).join([
             innerJoin(
@@ -221,6 +222,10 @@ class DriftStatisticsRepository implements StatisticsRepository {
             innerJoin(
               _db.workouts,
               _db.workouts.id.equalsExp(_db.exercises.workoutId),
+            ),
+            leftOuterJoin(
+              _db.exerciseTemplates,
+              _db.exerciseTemplates.id.equalsExp(_db.exercises.templateId),
             ),
           ])
           ..where(
@@ -237,16 +242,30 @@ class DriftStatisticsRepository implements StatisticsRepository {
       final set = row.readTable(_db.workoutSets);
       final exercise = row.readTable(_db.exercises);
       final workout = row.readTable(_db.workouts);
+      final template = row.readTableOrNull(_db.exerciseTemplates);
+      final type = ExerciseType.fromValue(template?.exerciseType);
+      final load = effectiveWeight(
+        type: type,
+        weight: set.weight,
+        bodyweight: workout.bodyweight ?? fallbackBodyweight,
+      );
 
       return SetProgress(
         date: workout.date,
         workoutName: workout.name,
         exerciseName: exercise.name,
-        weight: set.weight,
+        weight: load,
         reps: set.reps,
         rir: set.rir,
       );
     }).toList();
+  }
+
+  Future<double?> _loadBodyweight() async {
+    final row = await (_db.select(
+      _db.appSettings,
+    )..where((t) => t.key.equals('bodyweight:$_owner'))).getSingleOrNull();
+    return double.tryParse(row?.value ?? '');
   }
 
   @override
@@ -304,10 +323,7 @@ class DriftStatisticsRepository implements StatisticsRepository {
 
   @override
   Future<StatisticsOverview> statisticsOverview() async {
-    final bodyweightRow = await (_db.select(
-      _db.appSettings,
-    )..where((t) => t.key.equals('bodyweight:$_owner'))).getSingleOrNull();
-    final fallbackBodyweight = double.tryParse(bodyweightRow?.value ?? '');
+    final fallbackBodyweight = await _loadBodyweight();
 
     final query =
         _db.select(_db.workoutSets).join([
@@ -346,20 +362,19 @@ class DriftStatisticsRepository implements StatisticsRepository {
       final template = row.readTableOrNull(_db.exerciseTemplates);
       final exerciseKey =
           exercise.templateId ?? 'name:${exercise.name.trim().toLowerCase()}';
+      if (set.reps <= 0) continue;
       final exerciseType = ExerciseType.fromValue(template?.exerciseType);
       final bodyweight = workout.bodyweight ?? fallbackBodyweight;
-      final effectiveWeight = _effectiveWeight(
-        exerciseType: exerciseType,
+      final load = effectiveWeight(
+        type: exerciseType,
         weight: set.weight,
         bodyweight: bodyweight,
       );
       final rir = set.rir < 0 ? 0 : set.rir;
       final estimatedOneRm =
-          effectiveWeight * (1 + (set.reps + (rir > 5 ? 5 : rir)) / 30.0);
+          load * (1 + (set.reps + (rir > 5 ? 5 : rir)) / 30.0);
       final volume =
-          effectiveWeight *
-          set.reps *
-          (1 - rir * 0.05).clamp(0.5, 1.0).toDouble();
+          load * set.reps * (1 - rir * 0.05).clamp(0.5, 1.0).toDouble();
 
       final key = '$exerciseKey|${workout.id}';
       final accumulator = accumulators.putIfAbsent(
@@ -376,7 +391,7 @@ class DriftStatisticsRepository implements StatisticsRepository {
       );
       accumulator.sets.add(
         SetPerformance(
-          weight: effectiveWeight,
+          weight: load,
           reps: set.reps,
           rir: rir,
           estimatedOneRm: estimatedOneRm,
@@ -487,19 +502,6 @@ class DriftStatisticsRepository implements StatisticsRepository {
     );
   }
 
-  double _effectiveWeight({
-    required ExerciseType exerciseType,
-    required double weight,
-    required double? bodyweight,
-  }) {
-    if (exerciseType == ExerciseType.weighted) return weight;
-    final base = bodyweight ?? 0;
-    if (exerciseType == ExerciseType.assisted) {
-      return (base - weight).clamp(0, double.infinity).toDouble();
-    }
-    return base + weight;
-  }
-
   ProgressionStatus _progressionStatus({
     required ExerciseSession? previous,
     required ExerciseSession latest,
@@ -533,9 +535,7 @@ class DriftStatisticsRepository implements StatisticsRepository {
 
     for (final exercise in exercises) {
       final history = await exerciseHistory(exercise.id);
-      final logged = history
-          .where((set) => set.weight > 0 && set.reps > 0)
-          .toList();
+      final logged = history.where((set) => set.reps > 0).toList();
       if (logged.isEmpty) continue;
 
       final bestWeight = logged.reduce((a, b) {

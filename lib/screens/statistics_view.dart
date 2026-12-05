@@ -3,6 +3,7 @@ import 'package:virtus_app/models/progression.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
 import 'package:virtus_app/screens/muscle_group_progress_screen.dart';
+import 'package:virtus_app/screens/records_screen.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
 import 'package:virtus_app/widgets/common/app_card.dart';
 import 'package:virtus_app/widgets/common/section_title.dart';
@@ -59,6 +60,9 @@ class _StatisticsViewState extends State<StatisticsView> {
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return const Center(child: Text('Could not load statistics'));
         }
         final overview = snapshot.data ?? StatisticsOverview.empty;
 
@@ -132,6 +136,24 @@ class _StatisticsViewState extends State<StatisticsView> {
                   onTap: () => _openGroup(context, group),
                 ),
             ],
+            const SizedBox(height: 24),
+            AppCard(
+              key: const Key('statistics-records-card'),
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                leading: const Icon(Icons.emoji_events_outlined),
+                title: const Text('Personal records'),
+                subtitle: const Text('Best lifts, e1RM and manual PRs'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        RecordsScreen(repository: widget.repository),
+                  ),
+                ),
+              ),
+            ),
           ],
         );
       },

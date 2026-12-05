@@ -16,6 +16,12 @@ class Exercise {
     required this.sets,
   }) : id = id ?? const Uuid().v4();
 
+  double effectiveLoadFor(double weight, double? bodyweight) => effectiveWeight(
+    type: exerciseType,
+    weight: weight,
+    bodyweight: bodyweight,
+  );
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,

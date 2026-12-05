@@ -1,4 +1,5 @@
 import 'package:uuid/uuid.dart';
+import 'package:virtus_app/models/exercise_type.dart';
 import 'package:virtus_app/models/visibility.dart';
 
 class RoutineExercise {
@@ -7,12 +8,17 @@ class RoutineExercise {
     required this.name,
     this.setCount = 1,
     this.templateId,
+    this.exerciseType,
   }) : id = id ?? const Uuid().v4();
 
   final String id;
   final String name;
   int setCount;
   final String? templateId;
+
+  /// Null when the type is not known locally (for example a routine pulled
+  /// from another device). The template lookup supplies it during hydration.
+  final ExerciseType? exerciseType;
 }
 
 class Routine {

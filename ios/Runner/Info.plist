@@ -7,7 +7,11 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Virtus App</string>
+	<string>Virtus</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Select a profile photo.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a profile photo.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

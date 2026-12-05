@@ -4,11 +4,21 @@ import 'package:virtus_app/models/auth_user.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
 
 class FakeAuthRepository implements AuthRepository {
-  FakeAuthRepository({this.user, this.signInError, this.signUpError});
+  FakeAuthRepository({
+    this.user,
+    this.signInError,
+    this.signUpError,
+    this.resetPasswordError,
+  });
 
   AuthUser? user;
   final AuthFailure? signInError;
   final AuthFailure? signUpError;
+  final AuthFailure? resetPasswordError;
+  AuthFailure? deleteAccountError;
+  int resetPasswordCalls = 0;
+  int deleteAccountCalls = 0;
+  String? lastResetEmail;
 
   final StreamController<AuthUser?> _controller =
       StreamController<AuthUser?>.broadcast();
@@ -36,6 +46,20 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async {
+    _emit(null);
+  }
+
+  @override
+  Future<void> resetPassword(String email) async {
+    resetPasswordCalls++;
+    lastResetEmail = email;
+    if (resetPasswordError != null) throw resetPasswordError!;
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    deleteAccountCalls++;
+    if (deleteAccountError != null) throw deleteAccountError!;
     _emit(null);
   }
 

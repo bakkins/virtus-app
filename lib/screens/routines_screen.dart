@@ -12,11 +12,13 @@ class RoutinesScreen extends StatefulWidget {
     required this.repository,
     required this.statisticsRepository,
     this.onTemplatesChanged,
+    this.onRoutinesChanged,
   });
 
   final RoutineRepository repository;
   final StatisticsRepository statisticsRepository;
   final VoidCallback? onTemplatesChanged;
+  final VoidCallback? onRoutinesChanged;
 
   @override
   State<RoutinesScreen> createState() => _RoutinesScreenState();
@@ -70,6 +72,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
               name: e.name,
               setCount: e.setCount,
               templateId: e.templateId,
+              exerciseType: e.exerciseType,
             ),
           )
           .toList();
@@ -92,7 +95,10 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
     setState(() {
       _exercises = [
         ..._exercises,
-        RoutineExercise(name: selection.name.trim()),
+        RoutineExercise(
+          name: selection.name.trim(),
+          exerciseType: selection.exerciseType,
+        ),
       ];
     });
   }
@@ -140,6 +146,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
                 name: e.name,
                 setCount: e.setCount,
                 templateId: e.templateId,
+                exerciseType: e.exerciseType,
               ),
             )
             .toList(),
@@ -155,6 +162,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
       _routines = widget.repository.loadRoutines();
     });
     _showMessage('Routine saved');
+    widget.onRoutinesChanged?.call();
   }
 
   Future<void> _delete() async {
@@ -191,6 +199,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
       _routines = widget.repository.loadRoutines();
     });
     _showMessage('Routine deleted');
+    widget.onRoutinesChanged?.call();
   }
 
   @override

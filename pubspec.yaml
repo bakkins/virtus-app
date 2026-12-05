@@ -1,5 +1,5 @@
 name: virtus_app
-description: "A new Flutter project."
+description: "A local-first workout logging and progression app."
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -15,9 +15,13 @@ dependencies:
   uuid: ^4.6.0
   supabase_flutter: ^2.18.3
   image_picker: ^1.2.4
+  flutter_secure_storage: ^11.2.0
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
   flutter_lints: ^6.0.0
   drift_dev: ^2.35.3

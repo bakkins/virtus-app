@@ -1,11 +1,15 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthUser;
 import 'package:virtus_app/config/app_config.dart';
 import 'package:virtus_app/data/database.dart' as db;
 import 'package:virtus_app/data/local_account.dart';
+import 'package:virtus_app/data/local_data_service.dart';
 import 'package:virtus_app/data/local_owner.dart';
+import 'package:virtus_app/data/secure_local_storage.dart';
 import 'package:virtus_app/models/auth_user.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/repositories/activity_repository.dart';
@@ -35,6 +39,11 @@ void main() async {
     await Supabase.initialize(
       url: config.supabaseUrl,
       publishableKey: config.supabaseAnonKey,
+      authOptions: FlutterAuthClientOptions(
+        localStorage: kIsWeb
+            ? null
+            : SecureLocalStorage(const FlutterSecureStorage()),
+      ),
     );
   }
 
@@ -91,6 +100,10 @@ void main() async {
       ? SupabaseNotificationRepository()
       : const NoopNotificationRepository();
   final ImagePickerService imagePicker = DeviceImagePickerService();
+  final localDataService = LocalDataService(
+    database: database,
+    account: accountScope,
+  );
 
   final workout = await repository.loadCurrent();
 
@@ -110,6 +123,8 @@ void main() async {
       imagePicker: imagePicker,
       initialWorkout: workout,
       accountScope: accountScope,
+      localDataService: localDataService,
+      enableOnboarding: true,
     ),
   );
 }
@@ -131,6 +146,8 @@ class MainApp extends StatefulWidget {
     this.imagePicker = const NoopImagePickerService(),
     this.initialWorkout,
     this.accountScope,
+    this.localDataService,
+    this.enableOnboarding = false,
   });
 
   final WorkoutRepository repository;
@@ -147,6 +164,8 @@ class MainApp extends StatefulWidget {
   final ImagePickerService imagePicker;
   final Workout? initialWorkout;
   final LocalAccountScope? accountScope;
+  final LocalDataService? localDataService;
+  final bool enableOnboarding;
 
   @override
   State<MainApp> createState() => _MainAppState();
@@ -277,6 +296,8 @@ class _MainAppState extends State<MainApp> {
         onThemeModeChanged: _changeThemeMode,
         onSignedUp: _onSignedUp,
         profileRevision: _profileRevision,
+        enableOnboarding: widget.enableOnboarding,
+        localDataService: widget.localDataService,
       ),
     );
   }

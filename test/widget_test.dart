@@ -29,14 +29,21 @@ import 'package:virtus_app/repositories/sync_repository.dart';
 import 'package:virtus_app/screens/history_grouping.dart';
 import 'package:virtus_app/services/image_picker_service.dart';
 import 'package:virtus_app/widgets/today_plan_card.dart';
-import 'fakes/fake_auth_repository.dart';
 import 'fakes/fake_activity_repository.dart';
+import 'fakes/fake_auth_repository.dart';
 import 'fakes/fake_friends_repository.dart';
 import 'fakes/fake_image_picker_service.dart';
 import 'fakes/fake_notification_repository.dart';
 import 'fakes/fake_profile_content_repository.dart';
 import 'fakes/fake_profile_repository.dart';
 import 'fakes/fake_sync_repository.dart';
+
+Future<void> finishWorkout(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('finish-workout-button')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const Key('finish-workout-confirm')));
+  await tester.pumpAndSettle();
+}
 
 void main() {
   Future<db.AppDatabase> pumpApp(
@@ -51,6 +58,7 @@ void main() {
     ImagePickerService? imagePicker,
     db.AppDatabase? existingDatabase,
     LocalAccountScope? accountScope,
+    bool enableOnboarding = false,
   }) async {
     final database =
         existingDatabase ?? db.AppDatabase(NativeDatabase.memory());
@@ -83,6 +91,7 @@ void main() {
             notificationRepository ?? const NoopNotificationRepository(),
         imagePicker: imagePicker ?? const NoopImagePickerService(),
         accountScope: accountScope,
+        enableOnboarding: enableOnboarding,
       ),
     );
     await tester.pumpAndSettle();
@@ -98,7 +107,7 @@ void main() {
     await openSection(tester, 'settings');
     await tester.drag(
       find.byKey(const Key('settings-list')),
-      const Offset(0, -600),
+      const Offset(0, -1000),
     );
     await tester.pumpAndSettle();
   }
@@ -129,6 +138,47 @@ void main() {
     expect(find.text('0 / 3'), findsOneWidget);
   });
 
+  testWidgets('workout name can be edited', (tester) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.byKey(const Key('rename-workout-button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('workout-name-field')),
+      'Push day',
+    );
+    await tester.tap(find.byKey(const Key('workout-name-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Push day'), findsOneWidget);
+  });
+
+  testWidgets('first run onboarding saves goals and bodyweight', (
+    tester,
+  ) async {
+    final database = await pumpApp(tester, enableOnboarding: true);
+
+    expect(find.byKey(const Key('onboarding-screen')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('onboarding-get-started')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('onboarding-goal-field')), '4');
+    await tester.enterText(
+      find.byKey(const Key('onboarding-bodyweight-field')),
+      '82.5',
+    );
+    await tester.tap(find.byKey(const Key('onboarding-continue')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('onboarding-finish')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('onboarding-screen')), findsNothing);
+    final settings = DriftSettingsRepository(database);
+    expect((await settings.loadGoals()).workouts, 4);
+    expect(await settings.loadBodyweight(), 82.5);
+    expect(await settings.isOnboardingComplete(), isTrue);
+  });
+
   testWidgets('bottom navigation switches sections', (tester) async {
     await pumpApp(tester);
 
@@ -147,6 +197,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
+    await tester.drag(
+      find.byKey(const Key('settings-list')),
+      const Offset(0, -300),
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Local SQLite database'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('section-home')));
@@ -382,14 +437,16 @@ void main() {
 
     expect(find.text('3 sets'), findsOneWidget);
 
+    await tester.enterText(find.byKey(const Key('reps-0-0')), '8');
+    await tester.pumpAndSettle();
+
     final savedRoutine = (await routineRepository.loadRoutines()).single;
     expect(savedRoutine.name, 'Push day');
     expect(savedRoutine.visibility, ContentVisibility.friends);
     expect(savedRoutine.exercises.single.name, 'Barbell Bench Press');
     expect(savedRoutine.exercises.single.setCount, 2);
 
-    await tester.tap(find.byKey(const Key('finish-workout-button')));
-    await tester.pumpAndSettle();
+    await finishWorkout(tester);
 
     expect(find.byKey(const Key('save-as-routine-button')), findsOneWidget);
     expect(find.byKey(const Key('routine-source-label')), findsNothing);
@@ -454,8 +511,7 @@ void main() {
     await tester.enterText(reps, '5');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('finish-workout-button')));
-    await tester.pumpAndSettle();
+    await finishWorkout(tester);
     expect(find.text('Bodyweight'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('bodyweight-field')), '80');
     await tester.tap(find.byKey(const Key('bodyweight-save')));
@@ -487,6 +543,44 @@ void main() {
     expect(find.byKey(const Key('metric-switcher')), findsOneWidget);
     expect(find.byKey(const Key('exercise-progress-status')), findsOneWidget);
     expect(find.byKey(const Key('exercise-progress-bar-0')), findsOneWidget);
+  });
+
+  testWidgets('statistics opens personal records and logs a manual PR', (
+    tester,
+  ) async {
+    final database = await pumpApp(tester);
+    final repository = DriftWorkoutRepository(database);
+    await repository.saveWorkout(
+      Workout(
+        name: 'Push day',
+        date: DateTime(2026, 11, 20),
+        exercises: [
+          Exercise(
+            name: 'Bench Press',
+            sets: [WorkoutSet(weight: 100, reps: 5, rir: 2)],
+          ),
+        ],
+      ),
+    );
+
+    await openSection(tester, 'statistics');
+    final recordsCard = find.byKey(const Key('statistics-records-card'));
+    await tester.ensureVisible(recordsCard);
+    await tester.pumpAndSettle();
+    await tester.tap(recordsCard);
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(AppBar, 'Personal records'), findsOneWidget);
+    expect(find.text('Bench Press'), findsOneWidget);
+    expect(find.text('1 set logged'), findsOneWidget);
+
+    await tester.tap(find.text('Log manual PR'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('manual-pr-weight')), '120');
+    await tester.tap(find.byKey(const Key('manual-pr-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Manual 1RM'), findsOneWidget);
   });
 
   testWidgets('last-time hints prefill an exercise', (tester) async {
@@ -527,7 +621,10 @@ void main() {
     expect(find.byKey(const Key('last-hint-0-0')), findsOneWidget);
     expect(find.textContaining('Last: 60 kg × 8 @ RIR 2'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('use-last-time-0')));
+    final useLast = find.byKey(const Key('use-last-time-0'));
+    await tester.ensureVisible(useLast);
+    await tester.pumpAndSettle();
+    await tester.tap(useLast);
     await tester.pumpAndSettle();
 
     expect(
@@ -736,6 +833,8 @@ void main() {
     await openSection(tester, 'settings');
     expect(find.byKey(const Key('theme-mode-selector')), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const Key('theme-mode-dark')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('theme-mode-dark')));
     await tester.pumpAndSettle();
 
@@ -750,12 +849,16 @@ void main() {
       ThemeMode.dark,
     );
 
+    await tester.ensureVisible(find.byKey(const Key('theme-mode-light')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('theme-mode-light')));
     await tester.pumpAndSettle();
 
     expect(appBrightness(tester), Brightness.light);
     expect(await settings.loadThemeMode(), ThemeMode.light);
 
+    await tester.ensureVisible(find.byKey(const Key('theme-mode-system')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('theme-mode-system')));
     await tester.pumpAndSettle();
 
@@ -869,9 +972,25 @@ void main() {
       find.byKey(const Key('account-password-field')),
       'password',
     );
+    await tester.enterText(
+      find.byKey(const Key('account-confirm-password-field')),
+      'password',
+    );
+    final terms = find.byKey(
+      const Key('account-terms-checkbox'),
+      skipOffstage: false,
+    );
+    await tester.ensureVisible(terms);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: terms, matching: find.byType(Checkbox)),
+    );
     await tester.pumpAndSettle();
 
-    final signUpButton = find.byKey(const Key('account-sign-up-button'));
+    final signUpButton = find.byKey(
+      const Key('account-sign-up-button'),
+      skipOffstage: false,
+    );
     await tester.ensureVisible(signUpButton);
     await tester.pumpAndSettle();
     await tester.tap(signUpButton);
@@ -889,6 +1008,60 @@ void main() {
       find.byKey(const Key('account-sign-out-button'), skipOffstage: false),
       findsOneWidget,
     );
+  });
+
+  testWidgets('forgot password requests a reset email', (tester) async {
+    final auth = FakeAuthRepository();
+    addTearDown(auth.dispose);
+    await pumpApp(tester, authRepository: auth);
+    await openAccountSection(tester);
+
+    await tester.enterText(
+      find.byKey(const Key('account-email-field')),
+      'lifter@example.com',
+    );
+    final forgot = find.byKey(
+      const Key('account-forgot-password'),
+      skipOffstage: false,
+    );
+    await tester.ensureVisible(forgot);
+    await tester.pumpAndSettle();
+    await tester.tap(forgot);
+    await tester.pumpAndSettle();
+
+    expect(auth.resetPasswordCalls, 1);
+    expect(auth.lastResetEmail, 'lifter@example.com');
+    expect(find.textContaining('Password reset email sent'), findsOneWidget);
+  });
+
+  testWidgets('delete account requires confirmation and calls auth', (
+    tester,
+  ) async {
+    final auth = FakeAuthRepository(
+      user: const AuthUser(id: 'user-1', email: 'lifter@example.com'),
+    );
+    addTearDown(auth.dispose);
+    await pumpApp(tester, authRepository: auth);
+    await openSection(tester, 'settings');
+    await tester.drag(
+      find.byKey(const Key('settings-list')),
+      const Offset(0, -2000),
+    );
+    await tester.pumpAndSettle();
+
+    final deleteAccount = find.byKey(
+      const Key('settings-delete-account-button'),
+      skipOffstage: false,
+    );
+    await tester.ensureVisible(deleteAccount);
+    await tester.pumpAndSettle();
+    await tester.tap(deleteAccount);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('delete-account-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(auth.deleteAccountCalls, 1);
+    expect(find.text('Account deleted'), findsOneWidget);
   });
 
   testWidgets('switching accounts keeps local workouts isolated', (

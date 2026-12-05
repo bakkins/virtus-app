@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:virtus_app/models/auth_user.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
+import 'package:virtus_app/screens/privacy_screen.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
 import 'package:virtus_app/widgets/common/app_card.dart';
 
@@ -25,10 +26,13 @@ class AccountSection extends StatefulWidget {
 class _AccountSectionState extends State<AccountSection> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _confirmController = TextEditingController();
 
   StreamSubscription<AuthUser?>? _authSubscription;
   AuthUser? _user;
   bool _busy = false;
+  bool _obscurePassword = true;
+  bool _acceptedTerms = false;
   String? _error;
   String? _info;
 
@@ -37,6 +41,7 @@ class _AccountSectionState extends State<AccountSection> {
     super.initState();
     _emailController.addListener(_onInputChanged);
     _passwordController.addListener(_onInputChanged);
+    _confirmController.addListener(_onInputChanged);
     _user = widget.repository.currentUser;
     _authSubscription = widget.repository.authStateChanges().listen(
       (user) {
@@ -62,8 +67,10 @@ class _AccountSectionState extends State<AccountSection> {
     _authSubscription?.cancel();
     _emailController.removeListener(_onInputChanged);
     _passwordController.removeListener(_onInputChanged);
+    _confirmController.removeListener(_onInputChanged);
     _emailController.dispose();
     _passwordController.dispose();
+    _confirmController.dispose();
     super.dispose();
   }
 
@@ -101,6 +108,17 @@ class _AccountSectionState extends State<AccountSection> {
   }
 
   Future<void> _signUp() async {
+    if (_passwordController.text != _confirmController.text) {
+      setState(() => _error = 'Passwords do not match.');
+      return;
+    }
+    if (!_acceptedTerms) {
+      setState(() {
+        _error = 'Accept the privacy notice to create an account.';
+      });
+      return;
+    }
+
     final email = _emailController.text.trim();
     final password = _passwordController.text;
     final success = await _runAuth(
@@ -129,6 +147,25 @@ class _AccountSectionState extends State<AccountSection> {
     final success = await _runAuth(widget.repository.signOut);
     if (!success || !mounted) return;
     setState(() => _user = null);
+  }
+
+  Future<void> _resetPassword() async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty) {
+      setState(() => _error = 'Enter your email first.');
+      return;
+    }
+    final success = await _runAuth(
+      () => widget.repository.resetPassword(email),
+    );
+    if (!success || !mounted) return;
+    setState(() => _info = 'Password reset email sent. Check your inbox.');
+  }
+
+  void _openPrivacy() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const PrivacyScreen()));
   }
 
   @override
@@ -201,12 +238,68 @@ class _AccountSectionState extends State<AccountSection> {
           TextField(
             key: const Key('account-password-field'),
             controller: _passwordController,
-            obscureText: true,
+            obscureText: _obscurePassword,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: InputDecoration(
+              labelText: 'Password',
+              border: const OutlineInputBorder(),
+              suffixIcon: IconButton(
+                key: const Key('account-show-password'),
+                icon: Icon(
+                  _obscurePassword ? Icons.visibility : Icons.visibility_off,
+                ),
+                tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                onPressed: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
+              ),
+            ),
+          ),
+          SizedBox(height: tokens.spacing.sm),
+          TextField(
+            key: const Key('account-confirm-password-field'),
+            controller: _confirmController,
+            obscureText: _obscurePassword,
             autocorrect: false,
             enableSuggestions: false,
             decoration: const InputDecoration(
-              labelText: 'Password',
+              labelText: 'Confirm password',
               border: OutlineInputBorder(),
+            ),
+          ),
+          CheckboxListTile(
+            key: const Key('account-terms-checkbox'),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _acceptedTerms,
+            onChanged: _busy
+                ? null
+                : (value) => setState(() => _acceptedTerms = value ?? false),
+            title: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const Text('I accept the '),
+                InkWell(
+                  key: const Key('account-privacy-link'),
+                  onTap: _openPrivacy,
+                  child: Text(
+                    'privacy notice',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
+                const Text('.'),
+              ],
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              key: const Key('account-forgot-password'),
+              onPressed: _busy ? null : _resetPassword,
+              child: const Text('Forgot password?'),
             ),
           ),
           if (_error != null) ...[

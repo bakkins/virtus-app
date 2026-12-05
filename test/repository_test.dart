@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:virtus_app/data/database.dart' as db;
 import 'package:virtus_app/data/local_account.dart';
+import 'package:virtus_app/data/local_owner.dart';
 import 'package:virtus_app/models/exercise.dart';
 import 'package:virtus_app/models/exercise_template.dart';
 import 'package:virtus_app/models/exercise_type.dart';
@@ -424,6 +425,58 @@ void main() {
     expect(record.setCount, 3);
   });
 
+  test('bodyweight sets use bodyweight for volume and PRs', () async {
+    await stats.ensureTemplate(
+      name: 'Pull-Up',
+      muscleGroup: 'Back',
+      exerciseType: ExerciseType.bodyweight,
+    );
+
+    final workout = Workout(
+      name: 'Pull day',
+      date: DateTime(2026, 11, 20),
+      bodyweight: 80,
+      exercises: [
+        Exercise(
+          name: 'Pull-Up',
+          exerciseType: ExerciseType.bodyweight,
+          sets: [WorkoutSet(weight: 0, reps: 10, rir: 2)],
+        ),
+      ],
+    );
+    await repository.saveWorkout(workout);
+
+    expect(workout.totalVolume, 800);
+
+    final record = (await stats.personalRecords()).single;
+    expect(record.bestWeight.weight, 80);
+    expect(record.bestWeight.reps, 10);
+    expect(record.bestVolume.volume, 800);
+    expect(record.setCount, 1);
+  });
+
+  test('empty planned sets do not count in the weekly overview', () async {
+    final workout = Workout(
+      name: 'Push day',
+      date: DateTime.now(),
+      exercises: [
+        Exercise(
+          name: 'Bench Press',
+          sets: [
+            WorkoutSet(weight: 100, reps: 5, rir: 2),
+            WorkoutSet(weight: 0, reps: 0, rir: 0),
+          ],
+        ),
+      ],
+    );
+    await repository.saveWorkout(workout);
+
+    final overview = await stats.statisticsOverview();
+
+    expect(overview.workingSetsThisWeek, 1);
+    expect(overview.volumeThisWeek, 450);
+  });
+
   test('manual PR entries are stored and surfaced on auto records', () async {
     await repository.saveWorkout(
       Workout(
@@ -479,6 +532,31 @@ void main() {
 
       expect(await stats.savedExercises(), isEmpty);
       expect(await stats.exerciseHistory(created.id), hasLength(1));
+    },
+  );
+
+  test(
+    'deleting owner data clears local workouts, routines and settings',
+    () async {
+      await repository.saveWorkout(sampleWorkout());
+      await routines.saveRoutine(
+        Routine(
+          name: 'Push day',
+          exercises: [RoutineExercise(name: 'Bench Press')],
+        ),
+      );
+      await stats.ensureTemplate(name: 'Bench Press', muscleGroup: 'Chest');
+      await settings.saveGoals(const WeeklyGoals(workouts: 5));
+      await settings.saveBodyweight(80);
+      await settings.completeOnboarding();
+
+      await database.deleteOwnerData(localOwnerId);
+
+      expect(await repository.loadHistory(), isEmpty);
+      expect(await routines.loadRoutines(), isEmpty);
+      expect(await stats.savedExercises(), isEmpty);
+      expect((await settings.loadGoals()).workouts, 3);
+      expect(await settings.loadBodyweight(), isNull);
     },
   );
 

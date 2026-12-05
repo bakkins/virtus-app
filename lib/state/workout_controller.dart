@@ -29,10 +29,15 @@ class WorkoutController extends ChangeNotifier {
   }) : _workout =
            workout ??
            Workout(
-             name: 'Today\'s workout',
+             name: defaultWorkoutName(),
              date: DateTime.now(),
              exercises: [],
            );
+
+  static String defaultWorkoutName([DateTime? date]) {
+    final value = date ?? DateTime.now();
+    return 'Workout · ${value.day}/${value.month}';
+  }
 
   void _notify() {
     _workout.updatedAt = DateTime.now();
@@ -47,6 +52,15 @@ class WorkoutController extends ChangeNotifier {
 
   List<Exercise> get exercises => List.unmodifiable(_workout.exercises);
 
+  bool get hasContent => _workout.exercises.any((e) => e.sets.isNotEmpty);
+
+  bool get hasValidSet =>
+      _workout.exercises.any((e) => e.sets.any((s) => s.reps > 0));
+
+  bool get needsBodyweight => _workout.exercises.any(
+    (e) => e.exerciseType.usesBodyweight && e.sets.any((s) => s.reps > 0),
+  );
+
   /// Replaces the current draft, e.g. after switching local accounts.
   void replaceWorkout(Workout? workout) {
     _saveTimer?.cancel();
@@ -54,7 +68,11 @@ class WorkoutController extends ChangeNotifier {
     _sourceRoutineName = null;
     _workout =
         workout ??
-        Workout(name: 'Today\'s workout', date: DateTime.now(), exercises: []);
+        Workout(
+          name: defaultWorkoutName(),
+          date: DateTime.now(),
+          exercises: [],
+        );
     invalidateHints();
     notifyListeners();
   }
@@ -63,6 +81,12 @@ class WorkoutController extends ChangeNotifier {
   void dispose() {
     _saveTimer?.cancel();
     super.dispose();
+  }
+
+  void renameWorkout(String value) {
+    final trimmed = value.trim();
+    _workout.name = trimmed.isEmpty ? defaultWorkoutName() : trimmed;
+    _notify();
   }
 
   void addExercise(
@@ -86,6 +110,7 @@ class WorkoutController extends ChangeNotifier {
       for (final planned in routine.exercises)
         Exercise(
           name: planned.name,
+          exerciseType: planned.exerciseType ?? ExerciseType.weighted,
           sets: [
             for (
               var i = 0;
@@ -208,6 +233,7 @@ class WorkoutController extends ChangeNotifier {
         for (final exercise in last.exercises)
           Exercise(
             name: exercise.name,
+            exerciseType: exercise.exerciseType,
             sets: [
               for (final set in exercise.sets)
                 WorkoutSet(weight: set.weight, reps: set.reps, rir: set.rir),
@@ -222,8 +248,35 @@ class WorkoutController extends ChangeNotifier {
 
   String _normalized(String value) => value.trim().toLowerCase();
 
+  /// Removes planned sets that were never performed and exercises that end up
+  /// with no performed sets.
+  void _pruneEmptySets() {
+    for (final exercise in _workout.exercises) {
+      exercise.sets.removeWhere((set) => set.reps <= 0);
+    }
+    _workout.exercises.removeWhere((exercise) => exercise.sets.isEmpty);
+  }
+
+  Future<void> discardWorkout() async {
+    _saveTimer?.cancel();
+    await _saveFuture;
+    _workout = Workout(
+      name: defaultWorkoutName(),
+      date: DateTime.now(),
+      exercises: [],
+    );
+    _sourceRoutineName = null;
+    _saveFuture = null;
+    invalidateHints();
+    try {
+      await _repository.saveCurrent(_workout);
+    } catch (_) {}
+    notifyListeners();
+  }
+
   Future<bool> finishWorkout() async {
-    if (_workout.exercises.isEmpty) return false;
+    _pruneEmptySets();
+    if (!hasValidSet) return false;
 
     _saveTimer?.cancel();
 
@@ -236,7 +289,7 @@ class WorkoutController extends ChangeNotifier {
     }
 
     _workout = Workout(
-      name: 'Today\'s workout',
+      name: defaultWorkoutName(),
       date: DateTime.now(),
       exercises: [],
     );

@@ -48,6 +48,31 @@ class SupabaseAuthRepository implements AuthRepository {
     }
   }
 
+  @override
+  Future<void> resetPassword(String email) async {
+    try {
+      await _auth.resetPasswordForEmail(email.trim());
+    } catch (error) {
+      throw AuthFailure(authErrorMessage(error));
+    }
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    try {
+      final response = await Supabase.instance.client.functions.invoke(
+        'delete-account',
+      );
+      if (response.status != 200) {
+        throw const AuthFailure('Could not delete your account. Try again.');
+      }
+    } on AuthFailure {
+      rethrow;
+    } catch (error) {
+      throw AuthFailure(authErrorMessage(error));
+    }
+  }
+
   AuthUser? _toAppUser(User? user) {
     if (user == null) return null;
     return AuthUser(id: user.id, email: user.email);

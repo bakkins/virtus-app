@@ -13,6 +13,8 @@ abstract class SettingsRepository {
   Future<void> saveLastSyncAt(DateTime value);
   Future<double?> loadBodyweight();
   Future<void> saveBodyweight(double value);
+  Future<bool> isOnboardingComplete();
+  Future<void> completeOnboarding();
 }
 
 class DriftSettingsRepository implements SettingsRepository {
@@ -22,6 +24,7 @@ class DriftSettingsRepository implements SettingsRepository {
   final LocalAccountScope? account;
 
   static const _themeModeKey = 'theme_mode';
+  static const _onboardingKey = 'onboarding_completed';
 
   String get _owner => account?.ownerId ?? localOwnerId;
 
@@ -113,6 +116,23 @@ class DriftSettingsRepository implements SettingsRepository {
             key: _scopedKey('bodyweight'),
             value: value.toString(),
           ),
+        );
+  }
+
+  @override
+  Future<bool> isOnboardingComplete() async {
+    final row = await (_db.select(
+      _db.appSettings,
+    )..where((t) => t.key.equals(_onboardingKey))).getSingleOrNull();
+    return row?.value == 'true';
+  }
+
+  @override
+  Future<void> completeOnboarding() async {
+    await _db
+        .into(_db.appSettings)
+        .insertOnConflictUpdate(
+          AppSettingsCompanion.insert(key: _onboardingKey, value: 'true'),
         );
   }
 

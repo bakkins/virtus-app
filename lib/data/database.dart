@@ -282,6 +282,21 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  /// Permanently removes all local rows owned by [ownerId].
+  ///
+  /// Used when the user clears local data or deletes their account.
+  Future<void> deleteOwnerData(String ownerId) async {
+    await transaction(() async {
+      await (delete(workouts)..where((w) => w.ownerId.equals(ownerId))).go();
+      await (delete(routines)..where((r) => r.ownerId.equals(ownerId))).go();
+      await (delete(
+        exerciseTemplates,
+      )..where((t) => t.ownerId.equals(ownerId))).go();
+      await (delete(exercisePrs)..where((p) => p.ownerId.equals(ownerId))).go();
+      await (delete(appSettings)..where((s) => s.key.like('%:$ownerId'))).go();
+    });
+  }
+
   static QueryExecutor _open() => driftDatabase(
     name: 'virtus_db',
     native: DriftNativeOptions(

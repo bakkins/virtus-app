@@ -29,9 +29,9 @@ class ProgressRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(label),
+                  Expanded(child: Text(label, overflow: TextOverflow.ellipsis)),
+                  const SizedBox(width: 8),
                   Text(display, style: const TextStyle(fontSize: 12)),
                 ],
               ),

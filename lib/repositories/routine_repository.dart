@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:virtus_app/data/database.dart' as db;
 import 'package:virtus_app/data/local_account.dart';
 import 'package:virtus_app/data/local_owner.dart';
+import 'package:virtus_app/models/exercise_type.dart';
 import 'package:virtus_app/models/routine.dart';
 import 'package:virtus_app/models/visibility.dart';
 import 'package:virtus_app/repositories/template_resolver.dart';
@@ -154,6 +155,7 @@ class DriftRoutineRepository implements RoutineRepository {
       _db,
       ownerId: _owner,
       name: name,
+      exerciseType: exercise.exerciseType,
       restoreDeleted: restoreDeleted,
     );
   }
@@ -164,6 +166,20 @@ class DriftRoutineRepository implements RoutineRepository {
               ..where((e) => e.routineId.equals(row.id))
               ..orderBy([(e) => OrderingTerm.asc(e.position)]))
             .get();
+
+    final templateIds = exerciseRows
+        .map((e) => e.templateId)
+        .whereType<String>()
+        .toSet();
+    final templates = templateIds.isEmpty
+        ? const <db.ExerciseTemplate>[]
+        : await (_db.select(
+            _db.exerciseTemplates,
+          )..where((t) => t.id.isIn(templateIds))).get();
+    final types = {
+      for (final template in templates)
+        template.id: ExerciseType.fromValue(template.exerciseType),
+    };
 
     return Routine(
       id: row.id,
@@ -179,6 +195,7 @@ class DriftRoutineRepository implements RoutineRepository {
               name: e.name,
               setCount: e.setCount,
               templateId: e.templateId,
+              exerciseType: types[e.templateId],
             ),
           )
           .toList(),

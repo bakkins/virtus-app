@@ -50,6 +50,10 @@ abstract class AuthRepository {
   Future<void> signIn({required String email, required String password});
 
   Future<void> signOut();
+
+  Future<void> resetPassword(String email);
+
+  Future<void> deleteAccount();
 }
 
 class UnconfiguredAuthRepository implements AuthRepository {
@@ -80,6 +84,20 @@ class UnconfiguredAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() {
+    throw const AuthFailure(
+      'Online features are not configured. Add Supabase values to run with dart-define.',
+    );
+  }
+
+  @override
+  Future<void> resetPassword(String email) {
+    throw const AuthFailure(
+      'Online features are not configured. Add Supabase values to run with dart-define.',
+    );
+  }
+
+  @override
+  Future<void> deleteAccount() {
     throw const AuthFailure(
       'Online features are not configured. Add Supabase values to run with dart-define.',
     );

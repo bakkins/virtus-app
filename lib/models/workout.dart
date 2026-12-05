@@ -34,15 +34,15 @@ class Workout {
   int get totalSets =>
       exercises.fold(0, (sum, exercise) => sum + exercise.sets.length);
 
-  double get totalVolume => exercises.fold(
-    0.0,
-    (sum, exercise) =>
-        sum +
+  double get totalVolume => exercises.fold(0.0, (sum, exercise) {
+    return sum +
         exercise.sets.fold(
           0.0,
-          (setSum, set) => setSum + set.weight * set.reps,
-        ),
-  );
+          (setSum, set) =>
+              setSum +
+              exercise.effectiveLoadFor(set.weight, bodyweight) * set.reps,
+        );
+  });
 
   Map<String, dynamic> toJson() => {
     'schemaVersion': schemaVersion,
