@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:virtus_app/models/exercise.dart';
 import 'package:virtus_app/models/workout.dart';
+import 'package:virtus_app/models/workout_set.dart';
 import 'package:virtus_app/screens/history_grouping.dart';
 
 void main() {
@@ -80,6 +82,26 @@ void main() {
     test('reports empty history', () {
       expect(groupHistory(const [], now).isEmpty, isTrue);
     });
+  });
+
+  test('history counts performed sets, not unperformed planned sets', () {
+    final workout = Workout(
+      name: 'Push day',
+      date: DateTime(2026, 12, 1),
+      exercises: [
+        Exercise(
+          name: 'Bench Press',
+          sets: [
+            WorkoutSet(weight: 100, reps: 5, rir: 2),
+            WorkoutSet(weight: 0, reps: 0, rir: 0),
+          ],
+        ),
+      ],
+    );
+
+    final week = HistoryWeek(start: DateTime(2026, 12, 1), workouts: [workout]);
+    expect(week.totalSets, 1);
+    expect(workout.totalSets, 2);
   });
 
   test('startOfWeek returns Monday', () {

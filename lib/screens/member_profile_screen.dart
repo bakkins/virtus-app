@@ -9,6 +9,7 @@ import 'package:virtus_app/utils/formatters.dart';
 import 'package:virtus_app/widgets/user_avatar.dart';
 import 'package:virtus_app/widgets/common/app_card.dart';
 import 'package:virtus_app/widgets/common/section_title.dart';
+import 'package:virtus_app/widgets/personal_record_card.dart';
 
 class MemberProfileScreen extends StatefulWidget {
   const MemberProfileScreen({
@@ -103,6 +104,26 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
     }
   }
 
+  Widget _recordCard(MemberPersonalRecord record) {
+    return PersonalRecordCard(
+      data: RecordCardData(
+        exerciseName: record.exerciseName,
+        setCount: record.setCount,
+        bestE1rm: '${formatWeight(record.bestE1rm)} kg',
+        bestE1rmDetail:
+            '${formatWeight(record.bestE1rmWeight)} × ${record.bestE1rmReps}',
+        topSet: '${formatWeight(record.bestWeight)} kg',
+        topSetDetail: '${record.bestWeightReps} reps',
+        bestVolume: '${formatWholeVolume(record.bestVolume)} kg',
+        bestVolumeDetail:
+            '${formatWeight(record.bestVolumeWeight)} × '
+            '${record.bestVolumeReps}',
+        bestReps: '${record.bestReps}',
+        bestRepsDetail: '@ ${formatWeight(record.bestRepsWeight)} kg',
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
@@ -170,7 +191,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
                   const Text('No personal records shared yet')
                 else
                   for (final record in profile.personalRecords)
-                    _RecordCard(record: record),
+                    _recordCard(record),
                 SizedBox(height: tokens.spacing.lg),
                 const SectionTitle(
                   'Recent workouts',
@@ -243,55 +264,6 @@ class _ProfileHeader extends StatelessWidget {
               '@${profile.username}',
               style: TextStyle(color: scheme.onSurfaceVariant),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RecordCard extends StatelessWidget {
-  const _RecordCard({required this.record});
-
-  final MemberPersonalRecord record;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return AppCard(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            record.exerciseName,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: scheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Best e1RM ${formatWeight(record.bestE1rm)} kg '
-            '(${formatWeight(record.bestE1rmWeight)} × ${record.bestE1rmReps})',
-            style: TextStyle(color: scheme.onSurfaceVariant),
-          ),
-          Text(
-            'Top set ${formatWeight(record.bestWeight)} kg × '
-            '${record.bestWeightReps}',
-            style: TextStyle(color: scheme.onSurfaceVariant),
-          ),
-          Text(
-            'Best volume ${formatWholeVolume(record.bestVolume)} kg '
-            '(${formatWeight(record.bestVolumeWeight)} × ${record.bestVolumeReps})',
-            style: TextStyle(color: scheme.onSurfaceVariant),
-          ),
-          Text(
-            'Best reps ${record.bestReps} @ '
-            '${formatWeight(record.bestRepsWeight)} kg',
-            style: TextStyle(color: scheme.onSurfaceVariant),
-          ),
         ],
       ),
     );

@@ -29,9 +29,12 @@ class Workout {
        createdAt = createdAt ?? DateTime.now(),
        updatedAt = updatedAt ?? DateTime.now();
 
+  /// All sets currently planned or logged in the draft.
   int get totalSets =>
       exercises.fold(0, (sum, exercise) => sum + exercise.sets.length);
 
+  /// Sets that were actually performed (reps > 0). This is the value used for
+  /// completed history and social summaries.
   int get performedSets => exercises.fold(
     0,
     (sum, exercise) => sum + exercise.sets.where((set) => set.reps > 0).length,

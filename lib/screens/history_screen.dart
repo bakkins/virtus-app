@@ -236,7 +236,7 @@ class _HistoryTile extends StatelessWidget {
         title: Text(workout.name),
         subtitle: Text(
           '$date · ${workout.exercises.length} exercises · '
-          '${workout.totalSets} sets · ${formatVolume(workout.totalVolume)} kg',
+          '${workout.performedSets} sets · ${formatVolume(workout.totalVolume)} kg',
         ),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => Navigator.of(context).push(

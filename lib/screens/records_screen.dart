@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
+import 'package:virtus_app/utils/formatters.dart';
 import 'package:virtus_app/widgets/personal_record_card.dart';
 
 class RecordsScreen extends StatefulWidget {
@@ -75,6 +76,33 @@ class _RecordsScreenState extends State<RecordsScreen> {
     widget.onChanged?.call();
   }
 
+  RecordCardData _recordData(PersonalRecord record) {
+    final manual = record.manualPr;
+    return RecordCardData(
+      exerciseName: record.exerciseName,
+      setCount: record.setCount,
+      bestE1rm: '${formatWeight(record.bestEstimatedOneRm.estimatedOneRm)} kg',
+      bestE1rmDetail:
+          '${formatWeight(record.bestEstimatedOneRm.weight)} × '
+          '${record.bestEstimatedOneRm.reps}',
+      topSet: '${formatWeight(record.bestWeight.weight)} kg',
+      topSetDetail: '${record.bestWeight.reps} reps',
+      bestVolume: '${formatWholeVolume(record.bestVolume.volume)} kg',
+      bestVolumeDetail:
+          '${formatWeight(record.bestVolume.weight)} × '
+          '${record.bestVolume.reps}',
+      bestReps: '${record.bestReps.reps}',
+      bestRepsDetail: '@ ${formatWeight(record.bestReps.weight)} kg',
+      manualPr: manual == null
+          ? null
+          : 'Manual ${manual.repCount}RM: ${formatWeight(manual.weight)} kg',
+      recordKey: ValueKey('personal-record-${record.templateId}'),
+      manualPrKey: ValueKey('manual-pr-${record.templateId}'),
+      addManualPrKey: ValueKey('add-manual-pr-${record.templateId}'),
+      deleteManualPrKey: ValueKey('delete-manual-pr-${record.templateId}'),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
@@ -110,7 +138,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
             children: [
               for (final record in records)
                 PersonalRecordCard(
-                  record: record,
+                  data: _recordData(record),
                   onAddManualPr: () => _addManualPr(record),
                   onDeleteManualPr: record.manualPr == null
                       ? null

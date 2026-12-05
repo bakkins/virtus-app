@@ -1,24 +1,57 @@
 import 'package:flutter/material.dart';
-import 'package:virtus_app/repositories/statistics_repository.dart';
-import 'package:virtus_app/utils/formatters.dart';
 import 'package:virtus_app/widgets/common/app_card.dart';
+
+class RecordCardData {
+  const RecordCardData({
+    required this.exerciseName,
+    required this.setCount,
+    required this.bestE1rm,
+    required this.bestE1rmDetail,
+    required this.topSet,
+    required this.topSetDetail,
+    required this.bestVolume,
+    required this.bestVolumeDetail,
+    required this.bestReps,
+    required this.bestRepsDetail,
+    this.manualPr,
+    this.recordKey,
+    this.manualPrKey,
+    this.addManualPrKey,
+    this.deleteManualPrKey,
+  });
+
+  final String exerciseName;
+  final int setCount;
+  final String bestE1rm;
+  final String bestE1rmDetail;
+  final String topSet;
+  final String topSetDetail;
+  final String bestVolume;
+  final String bestVolumeDetail;
+  final String bestReps;
+  final String bestRepsDetail;
+  final String? manualPr;
+  final Key? recordKey;
+  final Key? manualPrKey;
+  final Key? addManualPrKey;
+  final Key? deleteManualPrKey;
+}
 
 class PersonalRecordCard extends StatelessWidget {
   const PersonalRecordCard({
     super.key,
-    required this.record,
+    required this.data,
     this.onAddManualPr,
     this.onDeleteManualPr,
   });
 
-  final PersonalRecord record;
+  final RecordCardData data;
   final VoidCallback? onAddManualPr;
   final VoidCallback? onDeleteManualPr;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final manual = record.manualPr;
 
     Widget metric(String label, String value, String detail) {
       return Expanded(
@@ -41,13 +74,13 @@ class PersonalRecordCard extends StatelessWidget {
     }
 
     return AppCard(
-      key: ValueKey('personal-record-${record.templateId}'),
+      key: data.recordKey,
       margin: const EdgeInsets.only(bottom: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            record.exerciseName,
+            data.exerciseName,
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
@@ -56,52 +89,33 @@ class PersonalRecordCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '${record.setCount} ${record.setCount == 1 ? 'set' : 'sets'} logged',
+            '${data.setCount} ${data.setCount == 1 ? 'set' : 'sets'} logged',
             style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              metric(
-                'Best e1RM',
-                '${formatWeight(record.bestEstimatedOneRm.estimatedOneRm)} kg',
-                '${formatWeight(record.bestEstimatedOneRm.weight)} × '
-                    '${record.bestEstimatedOneRm.reps}',
-              ),
-              metric(
-                'Top set',
-                '${formatWeight(record.bestWeight.weight)} kg',
-                '${record.bestWeight.reps} reps',
-              ),
+              metric('Best e1RM', data.bestE1rm, data.bestE1rmDetail),
+              metric('Top set', data.topSet, data.topSetDetail),
             ],
           ),
           const SizedBox(height: 8),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              metric(
-                'Best volume',
-                '${formatWholeVolume(record.bestVolume.volume)} kg',
-                '${formatWeight(record.bestVolume.weight)} × '
-                    '${record.bestVolume.reps}',
-              ),
-              metric(
-                'Most reps',
-                '${record.bestReps.reps}',
-                '@ ${formatWeight(record.bestReps.weight)} kg',
-              ),
+              metric('Best volume', data.bestVolume, data.bestVolumeDetail),
+              metric('Most reps', data.bestReps, data.bestRepsDetail),
             ],
           ),
-          if (manual != null) ...[
+          if (data.manualPr != null) ...[
             const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
                   child: Text(
-                    'Manual ${manual.repCount}RM: '
-                    '${formatWeight(manual.weight)} kg',
-                    key: ValueKey('manual-pr-${record.templateId}'),
+                    data.manualPr!,
+                    key: data.manualPrKey,
                     style: TextStyle(
                       fontSize: 12,
                       color: scheme.onSurfaceVariant,
@@ -109,7 +123,7 @@ class PersonalRecordCard extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  key: ValueKey('delete-manual-pr-${record.templateId}'),
+                  key: data.deleteManualPrKey,
                   icon: const Icon(Icons.delete_outline, size: 18),
                   tooltip: 'Delete manual PR',
                   onPressed: onDeleteManualPr,
@@ -121,7 +135,7 @@ class PersonalRecordCard extends StatelessWidget {
             Align(
               alignment: Alignment.centerRight,
               child: TextButton.icon(
-                key: ValueKey('add-manual-pr-${record.templateId}'),
+                key: data.addManualPrKey,
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Log manual PR'),
                 onPressed: onAddManualPr,

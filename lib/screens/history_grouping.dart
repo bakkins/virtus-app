@@ -15,7 +15,7 @@ class HistoryWeek {
   final List<Workout> workouts;
 
   int get totalSets =>
-      workouts.fold(0, (sum, workout) => sum + workout.totalSets);
+      workouts.fold(0, (sum, workout) => sum + workout.performedSets);
 
   double get totalVolume =>
       workouts.fold(0.0, (sum, workout) => sum + workout.totalVolume);

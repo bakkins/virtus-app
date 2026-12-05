@@ -254,7 +254,7 @@ class SupabaseSyncRepository implements SyncRepository {
       'show_details': workout.showDetails,
       'bodyweight': workout.bodyweight,
       'exercise_count': workout.exercises.length,
-      'set_count': workout.totalSets,
+      'set_count': workout.performedSets,
       'total_volume': workout.totalVolume,
       'created_at': workout.createdAt.toUtc().toIso8601String(),
       'updated_at': workout.updatedAt.toUtc().toIso8601String(),
