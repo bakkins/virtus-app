@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:virtus_app/models/exercise.dart';
+import 'package:virtus_app/models/exercise_type.dart';
 import 'package:virtus_app/models/workout_set.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
 import 'package:virtus_app/state/workout_controller.dart';
@@ -21,6 +22,12 @@ class ExerciseWidget extends StatelessWidget {
 
   String _weightText(double value) =>
       value % 1 == 0 ? value.toInt().toString() : value.toString();
+
+  String get _weightLabel => switch (exercise.exerciseType) {
+    ExerciseType.bodyweight => 'added',
+    ExerciseType.assisted => 'assist',
+    ExerciseType.weighted => 'kg',
+  };
 
   String _dateText(DateTime date) => '${date.day}/${date.month}/${date.year}';
 
@@ -192,7 +199,7 @@ class ExerciseWidget extends StatelessWidget {
                 child: NumberField(
                   fieldKey: Key('weight-$index-$setIndex'),
                   initial: set.weight == 0 ? '' : _weightText(set.weight),
-                  label: 'kg',
+                  label: _weightLabel,
                   decimal: true,
                   onChanged: (value) {
                     _onChanged(setIndex, weight: double.tryParse(value) ?? 0);
@@ -215,7 +222,7 @@ class ExerciseWidget extends StatelessWidget {
               Expanded(
                 child: NumberField(
                   fieldKey: Key('rir-$index-$setIndex'),
-                  initial: set.rir == 0 ? '' : set.rir.toString(),
+                  initial: set.rir.toString(),
                   label: 'rir',
                   decimal: false,
                   onChanged: (value) {

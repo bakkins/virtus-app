@@ -4,6 +4,13 @@ import 'package:virtus_app/models/exercise_type.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
 
+class AddExerciseSelection {
+  const AddExerciseSelection(this.name, this.exerciseType);
+
+  final String name;
+  final ExerciseType exerciseType;
+}
+
 class AddExerciseBottomSheet extends StatefulWidget {
   const AddExerciseBottomSheet({
     super.key,
@@ -87,7 +94,7 @@ class _AddExerciseBottomSheetState extends State<AddExerciseBottomSheet> {
     );
     if (!mounted) return;
     widget.onTemplatesChanged?.call();
-    Navigator.of(context).pop(name);
+    Navigator.of(context).pop(AddExerciseSelection(name, exerciseType));
   }
 
   Future<void> _createCustom(String initialName) async {

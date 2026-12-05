@@ -78,17 +78,22 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
   }
 
   Future<void> _addExercise() async {
-    final name = await showModalBottomSheet<String>(
+    final selection = await showModalBottomSheet<AddExerciseSelection>(
       context: context,
       builder: (context) => AddExerciseBottomSheet(
         repository: widget.statisticsRepository,
         onTemplatesChanged: widget.onTemplatesChanged,
       ),
     );
-    if (name == null || name.trim().isEmpty || !mounted) return;
+    if (selection == null || selection.name.trim().isEmpty || !mounted) {
+      return;
+    }
 
     setState(() {
-      _exercises = [..._exercises, RoutineExercise(name: name.trim())];
+      _exercises = [
+        ..._exercises,
+        RoutineExercise(name: selection.name.trim()),
+      ];
     });
   }
 

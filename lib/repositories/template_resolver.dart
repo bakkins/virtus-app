@@ -14,7 +14,7 @@ Future<String> resolveExerciseTemplate(
   required String ownerId,
   required String name,
   String? category,
-  ExerciseType exerciseType = ExerciseType.weighted,
+  ExerciseType? exerciseType,
   String? templateId,
   DateTime? now,
   bool restoreDeleted = true,
@@ -76,7 +76,7 @@ Future<String> resolveExerciseTemplate(
           name: trimmed,
           normalizedName: normalized,
           category: Value(categoryValue),
-          exerciseType: Value(exerciseType.value),
+          exerciseType: Value((exerciseType ?? ExerciseType.weighted).value),
           createdAt: timestamp,
           updatedAt: timestamp,
         ),
@@ -88,13 +88,14 @@ Future<void> _applyChanges(
   db.AppDatabase database, {
   required db.ExerciseTemplate row,
   required String? category,
-  required ExerciseType exerciseType,
+  required ExerciseType? exerciseType,
   required DateTime timestamp,
   required bool restoreDeleted,
 }) async {
   final shouldRestore = restoreDeleted && row.deletedAt != null;
   final shouldUpdateCategory = category != null && row.category != category;
-  final shouldUpdateType = row.exerciseType != exerciseType.value;
+  final shouldUpdateType =
+      exerciseType != null && row.exerciseType != exerciseType.value;
   if (!shouldRestore && !shouldUpdateCategory && !shouldUpdateType) return;
 
   await (database.update(

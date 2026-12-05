@@ -11,6 +11,8 @@ abstract class SettingsRepository {
   Future<void> saveThemeMode(ThemeMode mode);
   Future<DateTime?> loadLastSyncAt();
   Future<void> saveLastSyncAt(DateTime value);
+  Future<double?> loadBodyweight();
+  Future<void> saveBodyweight(double value);
 }
 
 class DriftSettingsRepository implements SettingsRepository {
@@ -89,6 +91,27 @@ class DriftSettingsRepository implements SettingsRepository {
           AppSettingsCompanion.insert(
             key: _scopedKey('last_sync_at'),
             value: value.toUtc().toIso8601String(),
+          ),
+        );
+  }
+
+  @override
+  Future<double?> loadBodyweight() async {
+    final row = await (_db.select(
+      _db.appSettings,
+    )..where((t) => t.key.equals(_scopedKey('bodyweight')))).getSingleOrNull();
+    final value = double.tryParse(row?.value ?? '');
+    return value != null && value > 0 ? value : null;
+  }
+
+  @override
+  Future<void> saveBodyweight(double value) async {
+    await _db
+        .into(_db.appSettings)
+        .insertOnConflictUpdate(
+          AppSettingsCompanion.insert(
+            key: _scopedKey('bodyweight'),
+            value: value.toString(),
           ),
         );
   }

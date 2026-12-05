@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:virtus_app/models/exercise.dart';
+import 'package:virtus_app/models/exercise_type.dart';
 import 'package:virtus_app/models/routine.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/models/workout_set.dart';
@@ -64,9 +65,16 @@ class WorkoutController extends ChangeNotifier {
     super.dispose();
   }
 
-  void addExercise(String name) {
+  void addExercise(
+    String name, {
+    ExerciseType exerciseType = ExerciseType.weighted,
+  }) {
     _workout.exercises.add(
-      Exercise(name: name, sets: [WorkoutSet(weight: 0, reps: 0, rir: 0)]),
+      Exercise(
+        name: name,
+        exerciseType: exerciseType,
+        sets: [WorkoutSet(weight: 0, reps: 0, rir: 0)],
+      ),
     );
     _notify();
   }

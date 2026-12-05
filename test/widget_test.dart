@@ -453,6 +453,10 @@ void main() {
 
     await tester.tap(find.byKey(const Key('finish-workout-button')));
     await tester.pumpAndSettle();
+    expect(find.text('Bodyweight'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('bodyweight-field')), '80');
+    await tester.tap(find.byKey(const Key('bodyweight-save')));
+    await tester.pumpAndSettle();
 
     await openSection(tester, 'statistics');
 

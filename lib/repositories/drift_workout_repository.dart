@@ -3,6 +3,7 @@ import 'package:virtus_app/data/database.dart' as db;
 import 'package:virtus_app/data/local_account.dart';
 import 'package:virtus_app/data/local_owner.dart';
 import 'package:virtus_app/models/exercise.dart';
+import 'package:virtus_app/models/exercise_type.dart';
 import 'package:virtus_app/models/visibility.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/models/workout_set.dart';
@@ -227,6 +228,19 @@ class DriftWorkoutRepository implements WorkoutRepository {
             .get();
 
     final exercises = <Exercise>[];
+    final templateIds = {
+      for (final exercise in exerciseRows)
+        if (exercise.templateId != null) exercise.templateId!,
+    };
+    final templates = templateIds.isEmpty
+        ? const <db.ExerciseTemplate>[]
+        : await (_db.select(
+            _db.exerciseTemplates,
+          )..where((t) => t.id.isIn(templateIds))).get();
+    final templateTypes = {
+      for (final template in templates)
+        template.id: ExerciseType.fromValue(template.exerciseType),
+    };
 
     for (final exerciseRow in exerciseRows) {
       final setRows =
@@ -239,6 +253,8 @@ class DriftWorkoutRepository implements WorkoutRepository {
         Exercise(
           id: exerciseRow.id,
           name: exerciseRow.name,
+          exerciseType:
+              templateTypes[exerciseRow.templateId] ?? ExerciseType.weighted,
           sets: setRows
               .map(
                 (s) => WorkoutSet(

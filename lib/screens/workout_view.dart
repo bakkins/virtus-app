@@ -63,15 +63,18 @@ class _WorkoutViewState extends State<WorkoutView> {
   }
 
   Future<void> _openAddExerciseSheet() async {
-    final String? name = await showModalBottomSheet<String>(
+    final selection = await showModalBottomSheet<AddExerciseSelection>(
       context: context,
       builder: (context) => AddExerciseBottomSheet(
         repository: widget.statisticsRepository,
         onTemplatesChanged: widget.onTemplatesChanged,
       ),
     );
-    if (name == null || name.isEmpty) return;
+    if (selection == null || selection.name.isEmpty) return;
     widget.controller.invalidateHints();
-    widget.controller.addExercise(name);
+    widget.controller.addExercise(
+      selection.name,
+      exerciseType: selection.exerciseType,
+    );
   }
 }
