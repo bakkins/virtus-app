@@ -12,6 +12,7 @@ import 'package:virtus_app/repositories/activity_repository.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/repositories/drift_workout_repository.dart';
 import 'package:virtus_app/repositories/friends_repository.dart';
+import 'package:virtus_app/repositories/notification_repository.dart';
 import 'package:virtus_app/repositories/profile_content_repository.dart';
 import 'package:virtus_app/repositories/profile_repository.dart';
 import 'package:virtus_app/repositories/routine_repository.dart';
@@ -86,6 +87,9 @@ void main() async {
   final ActivityRepository activityRepository = config.hasSupabaseConfig
       ? SupabaseActivityRepository(friendsRepository)
       : const NoopActivityRepository();
+  final NotificationRepository notificationRepository = config.hasSupabaseConfig
+      ? SupabaseNotificationRepository()
+      : const NoopNotificationRepository();
   final ImagePickerService imagePicker = DeviceImagePickerService();
 
   final workout = await repository.loadCurrent();
@@ -102,6 +106,7 @@ void main() async {
       friendsRepository: friendsRepository,
       profileContentRepository: profileContentRepository,
       activityRepository: activityRepository,
+      notificationRepository: notificationRepository,
       imagePicker: imagePicker,
       initialWorkout: workout,
       accountScope: accountScope,
@@ -122,6 +127,7 @@ class MainApp extends StatefulWidget {
     this.friendsRepository = const NoopFriendsRepository(),
     this.profileContentRepository = const NoopProfileContentRepository(),
     this.activityRepository = const NoopActivityRepository(),
+    this.notificationRepository = const NoopNotificationRepository(),
     this.imagePicker = const NoopImagePickerService(),
     this.initialWorkout,
     this.accountScope,
@@ -137,6 +143,7 @@ class MainApp extends StatefulWidget {
   final FriendsRepository friendsRepository;
   final ProfileContentRepository profileContentRepository;
   final ActivityRepository activityRepository;
+  final NotificationRepository notificationRepository;
   final ImagePickerService imagePicker;
   final Workout? initialWorkout;
   final LocalAccountScope? accountScope;
@@ -263,6 +270,7 @@ class _MainAppState extends State<MainApp> {
         friendsRepository: widget.friendsRepository,
         profileContentRepository: widget.profileContentRepository,
         activityRepository: widget.activityRepository,
+        notificationRepository: widget.notificationRepository,
         imagePicker: widget.imagePicker,
         initialWorkout: _initialWorkout,
         themeMode: _themeMode,

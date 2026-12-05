@@ -95,3 +95,15 @@ Open **Settings -> Activity** to see recent shared workouts and personal records
 - You can delete your own comments. Workout owners can also remove comments left on their workouts.
 - Likes and comments are online-only, like friends and shared profiles. Signed-out users see a sign-in prompt in the activity feed.
 - A workout's summary is shown even when details are hidden. Tapping a workout with details turned off explains that the details are private.
+
+### Notification center
+
+The bell in the top bar shows how many unread social notifications you have.
+
+- Friend requests, accepted requests, workout likes, and workout comments appear in the notification center.
+- The badge updates while the app is open through Supabase Realtime, and refreshes when the app resumes.
+- Tapping a notification marks it read. Like and comment notifications open the workout; friend notifications open the Friends or member profile screen.
+- Use **Mark all read** to clear the badge.
+- Notifications are stored per recipient and protected by RLS, so only the recipient can read them.
+- Self-actions do not create notifications. Repeated like/unlike toggles are deduplicated within five minutes.
+- Accepting a friend request clears the original request notification automatically.

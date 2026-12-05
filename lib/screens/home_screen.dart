@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:virtus_app/models/routine.dart';
 import 'package:virtus_app/models/user_profile.dart';
@@ -5,6 +7,7 @@ import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/repositories/activity_repository.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/repositories/friends_repository.dart';
+import 'package:virtus_app/repositories/notification_repository.dart';
 import 'package:virtus_app/repositories/profile_content_repository.dart';
 import 'package:virtus_app/repositories/profile_repository.dart';
 import 'package:virtus_app/repositories/routine_repository.dart';
@@ -13,6 +16,7 @@ import 'package:virtus_app/repositories/statistics_repository.dart';
 import 'package:virtus_app/repositories/sync_repository.dart';
 import 'package:virtus_app/repositories/workout_repository.dart';
 import 'package:virtus_app/screens/history_screen.dart';
+import 'package:virtus_app/screens/notifications_screen.dart';
 import 'package:virtus_app/screens/profile_screen.dart';
 import 'package:virtus_app/screens/routines_screen.dart';
 import 'package:virtus_app/screens/settings_screen.dart';
@@ -39,6 +43,7 @@ class HomeScreen extends StatefulWidget {
     this.friendsRepository = const NoopFriendsRepository(),
     this.profileContentRepository = const NoopProfileContentRepository(),
     this.activityRepository = const NoopActivityRepository(),
+    this.notificationRepository = const NoopNotificationRepository(),
     this.imagePicker = const NoopImagePickerService(),
     required this.themeMode,
     required this.onThemeModeChanged,
@@ -57,6 +62,7 @@ class HomeScreen extends StatefulWidget {
   final FriendsRepository friendsRepository;
   final ProfileContentRepository profileContentRepository;
   final ActivityRepository activityRepository;
+  final NotificationRepository notificationRepository;
   final ImagePickerService imagePicker;
   final ThemeMode themeMode;
   final Future<void> Function(ThemeMode) onThemeModeChanged;
@@ -68,11 +74,13 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   HomeSection _section = HomeSection.home;
   int _goalsRevision = 0;
   int _exerciseRevision = 0;
+  int _unreadNotifications = 0;
   UserProfile _profile = UserProfile.empty;
+  StreamSubscription<void>? _notificationSubscription;
 
   late final WorkoutController _controller = WorkoutController(
     workout: widget.initialWorkout,
@@ -83,7 +91,10 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadProfile();
+    _loadUnreadNotifications();
+    _watchNotifications();
     if (widget.initialWorkout == null) {
       _loadCurrentWorkout();
     }
@@ -91,8 +102,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _notificationSubscription?.cancel();
     _controller.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _loadUnreadNotifications();
+    }
   }
 
   @override
@@ -113,6 +133,54 @@ class _HomeScreenState extends State<HomeScreen> {
     final profile = await widget.profileRepository.load();
     if (!mounted) return;
     setState(() => _profile = profile);
+  }
+
+  Future<void> _loadUnreadNotifications() async {
+    final repository = widget.notificationRepository;
+    if (!repository.isAvailable) {
+      if (mounted && _unreadNotifications != 0) {
+        setState(() => _unreadNotifications = 0);
+      }
+      return;
+    }
+
+    try {
+      final count = await repository.loadUnreadCount();
+      if (!mounted || count == _unreadNotifications) return;
+      setState(() => _unreadNotifications = count);
+    } on Object {
+      // The badge is non-critical; keep the last known count on failure.
+    }
+  }
+
+  void _watchNotifications() {
+    _notificationSubscription?.cancel();
+    final repository = widget.notificationRepository;
+    if (!repository.isAvailable) return;
+
+    _notificationSubscription = repository.watchChanges().listen(
+      (_) {
+        _loadUnreadNotifications();
+      },
+      onError: (_) {
+        // Realtime is best-effort; the badge still refreshes on navigation.
+      },
+    );
+  }
+
+  Future<void> _openNotifications() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => NotificationsScreen(
+          repository: widget.notificationRepository,
+          profileContentRepository: widget.profileContentRepository,
+          friendsRepository: widget.friendsRepository,
+          routineRepository: widget.routineRepository,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    await _loadUnreadNotifications();
   }
 
   void _selectSection(HomeSection section) {
@@ -313,6 +381,9 @@ class _HomeScreenState extends State<HomeScreen> {
             onHistory: _openHistory,
             onRoutines: _openRoutines,
             onProfile: _openProfile,
+            onNotifications: _openNotifications,
+            unreadNotifications: _unreadNotifications,
+            showNotifications: widget.notificationRepository.isAvailable,
           ),
           bottomNavigationBar: NavigationBar(
             key: const Key('bottom-navigation-bar'),

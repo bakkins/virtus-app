@@ -12,6 +12,9 @@ class AppAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.onHistory,
     this.onRoutines,
     this.onProfile,
+    this.onNotifications,
+    this.unreadNotifications = 0,
+    this.showNotifications = false,
   });
 
   final HomeSection section;
@@ -20,6 +23,9 @@ class AppAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onHistory;
   final VoidCallback? onRoutines;
   final VoidCallback? onProfile;
+  final VoidCallback? onNotifications;
+  final int unreadNotifications;
+  final bool showNotifications;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +52,18 @@ class AppAppBar extends StatelessWidget implements PreferredSizeWidget {
             onPressed: onHistory,
           ),
         ],
+        if (showNotifications)
+          Badge.count(
+            key: const Key('notifications-badge'),
+            count: unreadNotifications,
+            isLabelVisible: unreadNotifications > 0,
+            child: IconButton(
+              key: const Key('notifications-button'),
+              icon: const Icon(Icons.notifications_outlined),
+              tooltip: 'Notifications',
+              onPressed: onNotifications,
+            ),
+          ),
         IconButton(
           key: const Key('profile-button'),
           tooltip: 'Profile',
