@@ -1,7 +1,7 @@
-import 'dart:io';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:virtus_app/data/local_data_service.dart';
 import 'package:virtus_app/models/weekly_goals.dart';
@@ -147,12 +147,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         settings: widget.repository,
       ).buildJson();
 
-      final directory = await getTemporaryDirectory();
-      final file = File('${directory.path}/virtus-export.json');
-      await file.writeAsString(json);
       await SharePlus.instance.share(
         ShareParams(
-          files: [XFile(file.path, mimeType: 'application/json')],
+          files: [
+            XFile.fromData(
+              Uint8List.fromList(utf8.encode(json)),
+              mimeType: 'application/json',
+              name: 'virtus-export.json',
+            ),
+          ],
           subject: 'Virtus data export',
         ),
       );
