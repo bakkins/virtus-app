@@ -18,6 +18,15 @@ abstract class ActivityRepository {
   Future<ActivityFeed> loadFeed({int limit = 20});
 
   Future<void> setLike({required String workoutId, required bool liked});
+
+  Future<List<WorkoutComment>> loadComments(String workoutId);
+
+  Future<WorkoutComment> addComment({
+    required String workoutId,
+    required String body,
+  });
+
+  Future<void> deleteComment(String commentId);
 }
 
 class NoopActivityRepository implements ActivityRepository {
@@ -32,6 +41,22 @@ class NoopActivityRepository implements ActivityRepository {
   @override
   Future<void> setLike({required String workoutId, required bool liked}) {
     throw const ActivityFailure('Sign in to like workouts.');
+  }
+
+  @override
+  Future<List<WorkoutComment>> loadComments(String workoutId) async => const [];
+
+  @override
+  Future<WorkoutComment> addComment({
+    required String workoutId,
+    required String body,
+  }) {
+    throw const ActivityFailure('Sign in to comment on workouts.');
+  }
+
+  @override
+  Future<void> deleteComment(String commentId) {
+    throw const ActivityFailure('Sign in to comment on workouts.');
   }
 }
 
@@ -89,6 +114,20 @@ class SupabaseActivityRepository implements ActivityRepository {
       if (map['user_id'] == user.id) likedByMe.add(workoutId);
     }
 
+    final commentRows = workoutIds.isEmpty
+        ? const <dynamic>[]
+        : await _client
+              .from('workout_comments')
+              .select('workout_id')
+              .inFilter('workout_id', workoutIds);
+
+    final commentCounts = <String, int>{};
+    for (final row in commentRows) {
+      final workoutId =
+          Map<String, dynamic>.from(row as Map)['workout_id'] as String;
+      commentCounts[workoutId] = (commentCounts[workoutId] ?? 0) + 1;
+    }
+
     final workouts = [
       for (final row in workoutRows)
         _workoutFromMap(
@@ -96,6 +135,7 @@ class SupabaseActivityRepository implements ActivityRepository {
           actors,
           likeCounts,
           likedByMe,
+          commentCounts,
         ),
     ];
 
@@ -143,11 +183,129 @@ class SupabaseActivityRepository implements ActivityRepository {
         .eq('user_id', user.id);
   }
 
+  @override
+  Future<List<WorkoutComment>> loadComments(String workoutId) async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw const ActivityFailure('Sign in to comment on workouts.');
+    }
+
+    final rows = await _client
+        .from('workout_comments')
+        .select('id,workout_id,user_id,body,created_at')
+        .eq('workout_id', workoutId)
+        .order('created_at', ascending: true);
+    final comments = [
+      for (final row in rows) Map<String, dynamic>.from(row as Map),
+    ];
+
+    final workoutRow = await _client
+        .from('workouts')
+        .select('user_id')
+        .eq('id', workoutId)
+        .maybeSingle();
+    final ownerId = workoutRow == null
+        ? null
+        : Map<String, dynamic>.from(workoutRow)['user_id'] as String?;
+
+    final profiles = await _loadProfiles({
+      for (final comment in comments) comment['user_id'] as String,
+    });
+
+    return [
+      for (final comment in comments)
+        _commentFromMap(comment, profiles, user.id, ownerId),
+    ];
+  }
+
+  @override
+  Future<WorkoutComment> addComment({
+    required String workoutId,
+    required String body,
+  }) async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw const ActivityFailure('Sign in to comment on workouts.');
+    }
+
+    final text = body.trim();
+    if (text.isEmpty) {
+      throw const ActivityFailure('Write a comment first.');
+    }
+    if (text.length > 1000) {
+      throw const ActivityFailure('Comments are limited to 1000 characters.');
+    }
+
+    final row = await _client
+        .from('workout_comments')
+        .insert({'workout_id': workoutId, 'user_id': user.id, 'body': text})
+        .select('id,workout_id,user_id,body,created_at')
+        .single();
+    final comment = Map<String, dynamic>.from(row);
+    final profiles = await _loadProfiles({user.id});
+
+    return _commentFromMap(comment, profiles, user.id);
+  }
+
+  @override
+  Future<void> deleteComment(String commentId) async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw const ActivityFailure('Sign in to comment on workouts.');
+    }
+
+    await _client.from('workout_comments').delete().eq('id', commentId);
+  }
+
+  WorkoutComment _commentFromMap(
+    Map<String, dynamic> row,
+    Map<String, FriendUser> profiles,
+    String currentUserId, [
+    String? workoutOwnerId,
+  ]) {
+    final userId = row['user_id'] as String;
+    return WorkoutComment(
+      id: row['id'] as String,
+      workoutId: row['workout_id'] as String,
+      author: profiles[userId] ?? FriendUser(id: userId),
+      body: row['body'] as String? ?? '',
+      createdAt:
+          _parseDate(row['created_at']) ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+      isMine: userId == currentUserId,
+      canDelete: userId == currentUserId || workoutOwnerId == currentUserId,
+    );
+  }
+
+  Future<Map<String, FriendUser>> _loadProfiles(Set<String> ids) async {
+    if (ids.isEmpty) return const {};
+
+    final rows = await _client
+        .from('profiles')
+        .select('id,display_name,username,avatar_url')
+        .inFilter('id', ids.toList());
+
+    return {
+      for (final row in rows)
+        (Map<String, dynamic>.from(row as Map)['id'] as String): _profileToUser(
+          Map<String, dynamic>.from(row as Map),
+        ),
+    };
+  }
+
+  FriendUser _profileToUser(Map<String, dynamic> row) => FriendUser(
+    id: row['id'] as String,
+    displayName: row['display_name'] as String? ?? '',
+    username: row['username'] as String?,
+    avatarUrl: row['avatar_url'] as String?,
+  );
+
   ActivityWorkout _workoutFromMap(
     Map<String, dynamic> row,
     Map<String, FriendUser> actors,
     Map<String, int> likeCounts,
     Set<String> likedByMe,
+    Map<String, int> commentCounts,
   ) {
     final id = row['id'] as String;
     final userId = row['user_id'] as String;
@@ -162,6 +320,7 @@ class SupabaseActivityRepository implements ActivityRepository {
       showDetails: row['show_details'] as bool? ?? false,
       likeCount: likeCounts[id] ?? 0,
       likedByMe: likedByMe.contains(id),
+      commentCount: commentCounts[id] ?? 0,
     );
   }
 
@@ -195,9 +354,13 @@ String activityErrorMessage(Object error) {
   if (error is ActivityFailure) return error.message;
 
   final message = error.toString().toLowerCase();
+  if (message.contains('check constraint') ||
+      message.contains('workout_comments_body_check')) {
+    return 'Comments must be between 1 and 1000 characters.';
+  }
   if (message.contains('permission denied') ||
       message.contains('row-level security')) {
-    return 'You cannot see or like this workout.';
+    return 'You cannot see or comment on this workout.';
   }
   if (message.contains('failed host lookup') ||
       message.contains('connection failed') ||

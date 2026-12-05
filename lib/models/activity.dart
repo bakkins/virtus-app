@@ -13,6 +13,7 @@ class ActivityWorkout {
     required this.showDetails,
     required this.likeCount,
     required this.likedByMe,
+    this.commentCount = 0,
   });
 
   final String id;
@@ -25,20 +26,48 @@ class ActivityWorkout {
   final bool showDetails;
   final int likeCount;
   final bool likedByMe;
+  final int commentCount;
 
-  ActivityWorkout copyWith({int? likeCount, bool? likedByMe}) =>
-      ActivityWorkout(
-        id: id,
-        actor: actor,
-        name: name,
-        date: date,
-        exerciseCount: exerciseCount,
-        setCount: setCount,
-        totalVolume: totalVolume,
-        showDetails: showDetails,
-        likeCount: likeCount ?? this.likeCount,
-        likedByMe: likedByMe ?? this.likedByMe,
-      );
+  ActivityWorkout copyWith({
+    int? likeCount,
+    bool? likedByMe,
+    int? commentCount,
+  }) => ActivityWorkout(
+    id: id,
+    actor: actor,
+    name: name,
+    date: date,
+    exerciseCount: exerciseCount,
+    setCount: setCount,
+    totalVolume: totalVolume,
+    showDetails: showDetails,
+    likeCount: likeCount ?? this.likeCount,
+    likedByMe: likedByMe ?? this.likedByMe,
+    commentCount: commentCount ?? this.commentCount,
+  );
+}
+
+/// A comment left by a user on a shared workout.
+class WorkoutComment {
+  const WorkoutComment({
+    required this.id,
+    required this.workoutId,
+    required this.author,
+    required this.body,
+    required this.createdAt,
+    required this.isMine,
+    this.canDelete = false,
+  });
+
+  final String id;
+  final String workoutId;
+  final FriendUser author;
+  final String body;
+  final DateTime createdAt;
+  final bool isMine;
+
+  /// True when the viewer wrote the comment or owns the workout.
+  final bool canDelete;
 }
 
 /// A friend's shared personal record as shown in the activity feed.

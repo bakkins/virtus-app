@@ -14,7 +14,7 @@ The app runs fully offline when Supabase is not configured. To enable Account/Au
    supabase migration up
    supabase status
    ```
-   `supabase migration up` creates the workout sync/profile tables, the exercise-library and routine sync tables, the avatar storage bucket, friendships, shared profile records, and RLS policies. Run it once after starting a fresh local stack.
+   `supabase migration up` creates the workout sync/profile tables, the exercise-library and routine sync tables, the avatar storage bucket, friendships, shared profile records, workout likes and comments, in-app notifications, and RLS policies. Run it once after starting a fresh local stack.
 4. Copy `dart_defines.example.json` to a local file such as `dart_defines.local.json` and replace the anon key with the local anon key from `supabase status`. The local file is gitignored.
 5. Run the app with:
    ```powershell
@@ -85,11 +85,13 @@ Workout details are protected by RLS as well as the UI. A workout appears on a p
 
 Shared routine exercise rows are also protected by RLS. A private routine's exercises are never returned to a friend, and only the owner can edit or delete a routine.
 
-### Friend activity and likes
+### Friend activity, likes, and comments
 
 Open **Settings -> Activity** to see recent shared workouts and personal records from accepted friends.
 
 - The feed follows the same visibility rules as profiles, so private content is never returned by the server.
 - Each workout can be liked once per account. Tap the heart to like or unlike it.
-- Likes are online-only, like friends and shared profiles. Signed-out users see a sign-in prompt in the activity feed.
+- Tap the comment button on a workout to read comments and join the conversation. Comments are stored on the server and visible to anyone who can see that workout.
+- You can delete your own comments. Workout owners can also remove comments left on their workouts.
+- Likes and comments are online-only, like friends and shared profiles. Signed-out users see a sign-in prompt in the activity feed.
 - A workout's summary is shown even when details are hidden. Tapping a workout with details turned off explains that the details are private.
