@@ -5,6 +5,8 @@ import 'package:virtus_app/data/database.dart' as db;
 import 'package:virtus_app/data/local_account.dart';
 import 'package:virtus_app/models/exercise.dart';
 import 'package:virtus_app/models/exercise_template.dart';
+import 'package:virtus_app/models/exercise_type.dart';
+import 'package:virtus_app/models/progression.dart';
 import 'package:virtus_app/models/routine.dart';
 import 'package:virtus_app/models/user_profile.dart';
 import 'package:virtus_app/models/visibility.dart';
@@ -289,6 +291,121 @@ void main() {
       activity.take(3).every((week) => week.workouts == 0 && week.volume == 0),
       isTrue,
     );
+  });
+
+  test('statistics overview tracks strength volume and progression', () async {
+    await stats.ensureTemplate(name: 'Bench Press', muscleGroup: 'Chest');
+    final now = DateTime.now();
+    await repository.saveWorkout(
+      Workout(
+        name: 'Session 1',
+        date: now.subtract(const Duration(minutes: 10)),
+        exercises: [
+          Exercise(
+            name: 'Bench Press',
+            sets: [WorkoutSet(weight: 100, reps: 3, rir: 2)],
+          ),
+        ],
+      ),
+    );
+    await repository.saveWorkout(
+      Workout(
+        name: 'Session 2',
+        date: now,
+        exercises: [
+          Exercise(
+            name: 'Bench Press',
+            sets: [WorkoutSet(weight: 100, reps: 4, rir: 2)],
+          ),
+        ],
+      ),
+    );
+
+    final overview = await stats.statisticsOverview();
+    final exercise = overview.exercises.single;
+
+    expect(exercise.sessions, hasLength(2));
+    expect(exercise.status, ProgressionStatus.progressing);
+    expect(exercise.latest!.strength, closeTo(100 * (1 + 6 / 30), 0.001));
+    expect(exercise.previous!.strength, closeTo(100 * (1 + 5 / 30), 0.001));
+    expect(exercise.latest!.volume, closeTo(100 * 4 * 0.9, 0.001));
+    expect(overview.workingSetsThisWeek, 2);
+  });
+
+  test('statistics overview uses bodyweight and assisted weight', () async {
+    await stats.ensureTemplate(
+      name: 'Pull-Up',
+      muscleGroup: 'Back',
+      exerciseType: ExerciseType.bodyweight,
+    );
+    await stats.ensureTemplate(
+      name: 'Assisted Dip',
+      muscleGroup: 'Triceps',
+      exerciseType: ExerciseType.assisted,
+    );
+
+    await repository.saveWorkout(
+      Workout(
+        name: 'Bodyweight day',
+        date: DateTime.now(),
+        bodyweight: 80,
+        exercises: [
+          Exercise(
+            name: 'Pull-Up',
+            exerciseType: ExerciseType.bodyweight,
+            sets: [WorkoutSet(weight: 0, reps: 8, rir: 2)],
+          ),
+          Exercise(
+            name: 'Assisted Dip',
+            exerciseType: ExerciseType.assisted,
+            sets: [WorkoutSet(weight: 20, reps: 8, rir: 2)],
+          ),
+        ],
+      ),
+    );
+
+    final overview = await stats.statisticsOverview();
+    final pullUp = overview.exercises.firstWhere(
+      (exercise) => exercise.name == 'Pull-Up',
+    );
+    final assistedDip = overview.exercises.firstWhere(
+      (exercise) => exercise.name == 'Assisted Dip',
+    );
+
+    expect(pullUp.latest!.strength, closeTo(80 * (1 + 10 / 30), 0.001));
+    expect(assistedDip.latest!.strength, closeTo(60 * (1 + 10 / 30), 0.001));
+  });
+
+  test('statistics overview marks falling performance', () async {
+    await stats.ensureTemplate(name: 'Bench Press', muscleGroup: 'Chest');
+    final now = DateTime.now();
+    await repository.saveWorkout(
+      Workout(
+        name: 'Session 1',
+        date: now.subtract(const Duration(minutes: 10)),
+        exercises: [
+          Exercise(
+            name: 'Bench Press',
+            sets: [WorkoutSet(weight: 100, reps: 5, rir: 1)],
+          ),
+        ],
+      ),
+    );
+    await repository.saveWorkout(
+      Workout(
+        name: 'Session 2',
+        date: now,
+        exercises: [
+          Exercise(
+            name: 'Bench Press',
+            sets: [WorkoutSet(weight: 100, reps: 4, rir: 0)],
+          ),
+        ],
+      ),
+    );
+
+    final overview = await stats.statisticsOverview();
+    expect(overview.exercises.single.status, ProgressionStatus.falling);
   });
 
   test('personal records keep the best set for each exercise', () async {

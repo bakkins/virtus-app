@@ -6,6 +6,7 @@ import 'package:virtus_app/data/local_owner.dart';
 import 'package:virtus_app/models/exercise_template.dart'
     show ExerciseTemplate, ManualPrSyncRecord;
 import 'package:virtus_app/models/exercise_type.dart';
+import 'package:virtus_app/models/progression.dart';
 import 'package:virtus_app/repositories/template_resolver.dart';
 
 class SavedExercise {
@@ -133,6 +134,7 @@ abstract class StatisticsRepository {
   Future<LastSession?> lastSessionForExercise(String templateId);
   Future<List<WeeklyVolume>> weeklyVolume({int weeks = 12});
   Future<List<WeeklyActivity>> weeklyActivity({int weeks = 12});
+  Future<StatisticsOverview> statisticsOverview();
   Future<List<PersonalRecord>> personalRecords();
   Future<int> exercisePrRepCount(String templateId);
   Future<void> setExercisePrRepCount(String templateId, int repCount);
@@ -415,6 +417,230 @@ class DriftStatisticsRepository implements StatisticsRepository {
         volume: volumes[week] ?? 0,
       );
     });
+  }
+
+  @override
+  Future<StatisticsOverview> statisticsOverview() async {
+    final bodyweightRow = await (_db.select(
+      _db.appSettings,
+    )..where((t) => t.key.equals('bodyweight:$_owner'))).getSingleOrNull();
+    final fallbackBodyweight = double.tryParse(bodyweightRow?.value ?? '');
+
+    final query =
+        _db.select(_db.workoutSets).join([
+            innerJoin(
+              _db.exercises,
+              _db.exercises.id.equalsExp(_db.workoutSets.exerciseId),
+            ),
+            innerJoin(
+              _db.workouts,
+              _db.workouts.id.equalsExp(_db.exercises.workoutId),
+            ),
+            leftOuterJoin(
+              _db.exerciseTemplates,
+              _db.exerciseTemplates.id.equalsExp(_db.exercises.templateId),
+            ),
+          ])
+          ..where(
+            _db.workouts.ownerId.equals(_owner) &
+                _db.workouts.status.equals('completed') &
+                _db.workouts.deletedAt.isNull(),
+          )
+          ..orderBy([
+            OrderingTerm.asc(_db.workouts.date),
+            OrderingTerm.asc(_db.workouts.id),
+            OrderingTerm.asc(_db.exercises.position),
+            OrderingTerm.asc(_db.workoutSets.position),
+          ]);
+
+    final rows = await query.get();
+    final accumulators = <String, _SessionAccumulator>{};
+
+    for (final row in rows) {
+      final workout = row.readTable(_db.workouts);
+      final exercise = row.readTable(_db.exercises);
+      final set = row.readTable(_db.workoutSets);
+      final template = row.readTableOrNull(_db.exerciseTemplates);
+      final exerciseKey =
+          exercise.templateId ?? 'name:${exercise.name.trim().toLowerCase()}';
+      final exerciseType = ExerciseType.fromValue(template?.exerciseType);
+      final bodyweight = workout.bodyweight ?? fallbackBodyweight;
+      final effectiveWeight = _effectiveWeight(
+        exerciseType: exerciseType,
+        weight: set.weight,
+        bodyweight: bodyweight,
+      );
+      final rir = set.rir < 0 ? 0 : set.rir;
+      final estimatedOneRm =
+          effectiveWeight * (1 + (set.reps + (rir > 5 ? 5 : rir)) / 30.0);
+      final volume =
+          effectiveWeight *
+          set.reps *
+          (1 - rir * 0.05).clamp(0.5, 1.0).toDouble();
+
+      final key = '$exerciseKey|${workout.id}';
+      final accumulator = accumulators.putIfAbsent(
+        key,
+        () => _SessionAccumulator(
+          templateId: exerciseKey,
+          exerciseName: template?.name ?? exercise.name,
+          muscleGroup: template?.category ?? 'Other',
+          exerciseType: exerciseType,
+          workoutId: workout.id,
+          workoutName: workout.name,
+          date: workout.date,
+        ),
+      );
+      accumulator.sets.add(
+        SetPerformance(
+          weight: effectiveWeight,
+          reps: set.reps,
+          rir: rir,
+          estimatedOneRm: estimatedOneRm,
+          volume: volume,
+        ),
+      );
+    }
+
+    final sessionsByExercise = <String, List<ExerciseSession>>{};
+    final metadata = <String, _SessionAccumulator>{};
+    for (final accumulator in accumulators.values) {
+      sessionsByExercise
+          .putIfAbsent(accumulator.templateId, () => [])
+          .add(accumulator.toSession());
+      metadata[accumulator.templateId] = accumulator;
+    }
+
+    final exercises = <ExerciseProgress>[];
+    for (final entry in sessionsByExercise.entries) {
+      final sessions = entry.value
+        ..sort((a, b) {
+          final byDate = a.date.compareTo(b.date);
+          return byDate != 0 ? byDate : a.workoutId.compareTo(b.workoutId);
+        });
+      final meta = metadata[entry.key]!;
+      final latest = sessions.last;
+      final previous = sessions.length < 2
+          ? null
+          : sessions[sessions.length - 2];
+      final strengthChange = previous == null || previous.strength <= 0
+          ? null
+          : ((latest.strength - previous.strength) / previous.strength) * 100;
+      final avgRirChange = previous == null
+          ? null
+          : latest.avgRir - previous.avgRir;
+      final status = _progressionStatus(
+        previous: previous,
+        latest: latest,
+        strengthChange: strengthChange,
+        avgRirChange: avgRirChange,
+      );
+
+      exercises.add(
+        ExerciseProgress(
+          templateId: entry.key,
+          name: meta.exerciseName,
+          muscleGroup: meta.muscleGroup,
+          exerciseType: meta.exerciseType,
+          status: status,
+          strengthChangePercent: strengthChange,
+          sessions: sessions,
+        ),
+      );
+    }
+
+    exercises.sort((a, b) => a.name.compareTo(b.name));
+
+    final weekStart = _startOfWeek(DateTime.now());
+    final weekSessions = [
+      for (final exercise in exercises)
+        for (final session in exercise.sessions)
+          if (!session.date.isBefore(weekStart)) session,
+    ];
+    final workoutIds = {for (final session in weekSessions) session.workoutId};
+    final workingSetsThisWeek = weekSessions.fold<int>(
+      0,
+      (total, session) => total + session.setCount,
+    );
+    final volumeThisWeek = weekSessions.fold<double>(
+      0,
+      (total, session) => total + session.volume,
+    );
+
+    final groups = <String, List<ExerciseProgress>>{};
+    for (final exercise in exercises) {
+      groups.putIfAbsent(exercise.muscleGroup, () => []).add(exercise);
+    }
+    final muscleGroups = <MuscleGroupProgress>[
+      for (final entry in groups.entries)
+        MuscleGroupProgress(
+          muscleGroup: entry.key,
+          exercises: entry.value,
+          workingSetsThisWeek: entry.value.fold<int>(
+            0,
+            (total, exercise) =>
+                total +
+                exercise.sessions
+                    .where((session) => !session.date.isBefore(weekStart))
+                    .fold<int>(0, (sum, session) => sum + session.setCount),
+          ),
+          volumeThisWeek: entry.value.fold<double>(
+            0,
+            (total, exercise) =>
+                total +
+                exercise.sessions
+                    .where((session) => !session.date.isBefore(weekStart))
+                    .fold<double>(0, (sum, session) => sum + session.volume),
+          ),
+        ),
+    ]..sort((a, b) => a.muscleGroup.compareTo(b.muscleGroup));
+
+    return StatisticsOverview(
+      workoutsThisWeek: workoutIds.length,
+      workingSetsThisWeek: workingSetsThisWeek,
+      volumeThisWeek: volumeThisWeek,
+      exercises: exercises,
+      muscleGroups: muscleGroups,
+    );
+  }
+
+  double _effectiveWeight({
+    required ExerciseType exerciseType,
+    required double weight,
+    required double? bodyweight,
+  }) {
+    if (exerciseType == ExerciseType.weighted) return weight;
+    final base = bodyweight ?? 0;
+    if (exerciseType == ExerciseType.assisted) {
+      return (base - weight).clamp(0, double.infinity).toDouble();
+    }
+    return base + weight;
+  }
+
+  ProgressionStatus _progressionStatus({
+    required ExerciseSession? previous,
+    required ExerciseSession latest,
+    required double? strengthChange,
+    required double? avgRirChange,
+  }) {
+    if (previous == null) return ProgressionStatus.newLift;
+
+    final progressing =
+        (strengthChange != null && strengthChange > 1.5) ||
+        (strengthChange != null &&
+            strengthChange >= -0.5 &&
+            avgRirChange != null &&
+            avgRirChange >= 0.5);
+    if (progressing) return ProgressionStatus.progressing;
+
+    final falling =
+        (strengthChange != null && strengthChange < -1.5) ||
+        (latest.avgReps < previous.avgReps &&
+            avgRirChange != null &&
+            avgRirChange <= -1.0);
+    if (falling) return ProgressionStatus.falling;
+
+    return ProgressionStatus.holding;
   }
 
   @override
@@ -746,5 +972,50 @@ class DriftStatisticsRepository implements StatisticsRepository {
   DateTime _startOfWeek(DateTime date) {
     final monday = date.subtract(Duration(days: date.weekday - 1));
     return DateTime(monday.year, monday.month, monday.day);
+  }
+}
+
+class _SessionAccumulator {
+  _SessionAccumulator({
+    required this.templateId,
+    required this.exerciseName,
+    required this.muscleGroup,
+    required this.exerciseType,
+    required this.workoutId,
+    required this.workoutName,
+    required this.date,
+  });
+
+  final String templateId;
+  final String exerciseName;
+  final String muscleGroup;
+  final ExerciseType exerciseType;
+  final String workoutId;
+  final String workoutName;
+  final DateTime date;
+  final List<SetPerformance> sets = [];
+
+  ExerciseSession toSession() {
+    final strength = sets.fold<double>(
+      0,
+      (best, set) => set.estimatedOneRm > best ? set.estimatedOneRm : best,
+    );
+    final volume = sets.fold<double>(0, (total, set) => total + set.volume);
+    final avgRir = sets.isEmpty
+        ? 0.0
+        : sets.fold<int>(0, (total, set) => total + set.rir) / sets.length;
+    final avgReps = sets.isEmpty
+        ? 0.0
+        : sets.fold<int>(0, (total, set) => total + set.reps) / sets.length;
+    return ExerciseSession(
+      workoutId: workoutId,
+      workoutName: workoutName,
+      date: date,
+      strength: strength,
+      volume: volume,
+      avgRir: avgRir,
+      avgReps: avgReps,
+      sets: List.unmodifiable(sets),
+    );
   }
 }
