@@ -276,8 +276,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => _FinishWorkoutDialog(
-        exerciseCount: _controller.exercises.length,
-        setCount: _controller.workout.totalSets,
+        exerciseCount: _controller.exercises
+            .where((exercise) => exercise.sets.any((set) => set.reps > 0))
+            .length,
+        setCount: _controller.workout.performedSets,
       ),
     );
     if (confirmed != true || !mounted) return;

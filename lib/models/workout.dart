@@ -34,6 +34,11 @@ class Workout {
   int get totalSets =>
       exercises.fold(0, (sum, exercise) => sum + exercise.sets.length);
 
+  int get performedSets => exercises.fold(
+    0,
+    (sum, exercise) => sum + exercise.sets.where((set) => set.reps > 0).length,
+  );
+
   double get totalVolume => exercises.fold(0.0, (sum, exercise) {
     return sum +
         exercise.sets.fold(
