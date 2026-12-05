@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:virtus_app/models/auth_user.dart';
 import 'package:virtus_app/models/weekly_goals.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
@@ -25,11 +28,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _pages = PageController();
   final TextEditingController _goal = TextEditingController(text: '3');
   final TextEditingController _bodyweight = TextEditingController();
+  StreamSubscription<AuthUser?>? _authSubscription;
   int _index = 0;
   bool _saving = false;
 
   @override
+  void initState() {
+    super.initState();
+    _authSubscription = widget.authRepository.authStateChanges().listen((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
   void dispose() {
+    _authSubscription?.cancel();
     _pages.dispose();
     _goal.dispose();
     _bodyweight.dispose();
