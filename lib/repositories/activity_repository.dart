@@ -267,7 +267,7 @@ class SupabaseActivityRepository implements ActivityRepository {
     return WorkoutComment(
       id: row['id'] as String,
       workoutId: row['workout_id'] as String,
-      author: profiles[userId] ?? FriendUser(id: userId),
+      author: profiles[userId] ?? FriendUser(id: userId, displayName: 'Member'),
       body: row['body'] as String? ?? '',
       createdAt:
           _parseDate(row['created_at']) ??
