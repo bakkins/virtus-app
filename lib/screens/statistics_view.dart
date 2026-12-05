@@ -16,12 +16,14 @@ class StatisticsView extends StatefulWidget {
     required this.settingsRepository,
     this.revision = 0,
     this.goalsRevision = 0,
+    this.onDataChanged,
   });
 
   final StatisticsRepository repository;
   final SettingsRepository settingsRepository;
   final int revision;
   final int goalsRevision;
+  final VoidCallback? onDataChanged;
 
   @override
   State<StatisticsView> createState() => _StatisticsViewState();
@@ -148,8 +150,10 @@ class _StatisticsViewState extends State<StatisticsView> {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) =>
-                        RecordsScreen(repository: widget.repository),
+                    builder: (_) => RecordsScreen(
+                      repository: widget.repository,
+                      onChanged: widget.onDataChanged,
+                    ),
                   ),
                 ),
               ),

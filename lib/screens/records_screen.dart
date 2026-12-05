@@ -4,9 +4,10 @@ import 'package:virtus_app/theme/theme_extensions.dart';
 import 'package:virtus_app/widgets/personal_record_card.dart';
 
 class RecordsScreen extends StatefulWidget {
-  const RecordsScreen({super.key, required this.repository});
+  const RecordsScreen({super.key, required this.repository, this.onChanged});
 
   final StatisticsRepository repository;
+  final VoidCallback? onChanged;
 
   @override
   State<RecordsScreen> createState() => _RecordsScreenState();
@@ -36,6 +37,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
     );
     if (!mounted) return;
     _refresh();
+    widget.onChanged?.call();
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Manual PR saved')));
@@ -70,6 +72,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
     await widget.repository.deleteManualPr(manual.id);
     if (!mounted) return;
     _refresh();
+    widget.onChanged?.call();
   }
 
   @override

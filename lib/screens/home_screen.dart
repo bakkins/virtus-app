@@ -653,6 +653,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 settingsRepository: widget.settingsRepository,
                 revision: _exerciseRevision,
                 goalsRevision: _goalsRevision,
+                onDataChanged: _syncInBackground,
               ),
               SettingsScreen(
                 repository: widget.settingsRepository,
