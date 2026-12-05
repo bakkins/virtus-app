@@ -107,7 +107,7 @@ abstract class StatisticsRepository {
   Future<void> ensureTemplate({
     required String name,
     required String muscleGroup,
-    ExerciseType exerciseType = ExerciseType.weighted,
+    ExerciseType? exerciseType,
     bool restoreDeleted = true,
   });
   Future<void> deleteTemplate(String id);
@@ -177,7 +177,7 @@ class DriftStatisticsRepository implements StatisticsRepository {
   Future<void> ensureTemplate({
     required String name,
     required String muscleGroup,
-    ExerciseType exerciseType = ExerciseType.weighted,
+    ExerciseType? exerciseType,
     bool restoreDeleted = true,
   }) async {
     await resolveExerciseTemplate(
