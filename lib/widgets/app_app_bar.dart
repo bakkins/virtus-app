@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:virtus_app/models/user_profile.dart';
+import 'package:virtus_app/widgets/user_avatar.dart';
 
 enum HomeSection { home, statistics, settings }
 
@@ -92,32 +93,10 @@ class _ProfileAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final url = profile.avatarUrl;
-    final initials = Text(
-      profile.initials,
-      key: const Key('profile-avatar-initials'),
-      style: TextStyle(
-        color: scheme.onPrimaryContainer,
-        fontSize: 13,
-        fontWeight: FontWeight.bold,
-      ),
-    );
-
-    return CircleAvatar(
+    return UserAvatar(
+      url: profile.avatarUrl,
+      initials: profile.initials,
       radius: 16,
-      backgroundColor: scheme.primaryContainer,
-      child: url == null || url.isEmpty
-          ? initials
-          : ClipOval(
-              child: Image(
-                image: NetworkImage(url),
-                width: 32,
-                height: 32,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => initials,
-              ),
-            ),
     );
   }
 }

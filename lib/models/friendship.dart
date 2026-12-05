@@ -34,6 +34,13 @@ class FriendUser {
   final bool incoming;
   final String? friendshipId;
 
+  factory FriendUser.fromProfileRow(Map<String, dynamic> row) => FriendUser(
+    id: row['id'] as String,
+    displayName: row['display_name'] as String? ?? '',
+    username: row['username'] as String?,
+    avatarUrl: row['avatar_url'] as String?,
+  );
+
   String get handle =>
       username == null || username!.isEmpty ? displayName : '@$username';
 

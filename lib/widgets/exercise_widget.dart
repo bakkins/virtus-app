@@ -5,6 +5,7 @@ import 'package:virtus_app/models/workout_set.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
 import 'package:virtus_app/state/workout_controller.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
+import 'package:virtus_app/utils/formatters.dart';
 import 'package:virtus_app/widgets/common/app_card.dart';
 import 'package:virtus_app/widgets/common/number_field.dart';
 
@@ -20,9 +21,6 @@ class ExerciseWidget extends StatelessWidget {
     required this.index,
   });
 
-  String _weightText(double value) =>
-      value % 1 == 0 ? value.toInt().toString() : value.toString();
-
   String get _weightLabel => switch (exercise.exerciseType) {
     ExerciseType.bodyweight => 'added',
     ExerciseType.assisted => 'assist',
@@ -32,7 +30,7 @@ class ExerciseWidget extends StatelessWidget {
   String _dateText(DateTime date) => '${date.day}/${date.month}/${date.year}';
 
   String _hintText(SetHint hint) =>
-      'Last: ${_weightText(hint.weight)} kg × ${hint.reps} @ RIR ${hint.rir}';
+      'Last: ${formatWeight(hint.weight)} kg × ${hint.reps} @ RIR ${hint.rir}';
 
   void _onChanged(int setIndex, {double? weight, int? reps, int? rir}) {
     controller.updateSet(index, setIndex, weight: weight, reps: reps, rir: rir);
@@ -198,7 +196,7 @@ class ExerciseWidget extends StatelessWidget {
               Expanded(
                 child: NumberField(
                   fieldKey: Key('weight-$index-$setIndex'),
-                  initial: set.weight == 0 ? '' : _weightText(set.weight),
+                  initial: set.weight == 0 ? '' : formatWeight(set.weight),
                   label: _weightLabel,
                   decimal: true,
                   onChanged: (value) {

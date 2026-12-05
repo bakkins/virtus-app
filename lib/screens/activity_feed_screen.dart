@@ -7,6 +7,8 @@ import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/screens/history_detail_screen.dart';
 import 'package:virtus_app/screens/member_profile_screen.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
+import 'package:virtus_app/utils/formatters.dart';
+import 'package:virtus_app/widgets/user_avatar.dart';
 import 'package:virtus_app/widgets/common/app_card.dart';
 import 'package:virtus_app/widgets/common/section_title.dart';
 
@@ -265,15 +267,10 @@ class _WorkoutActivityCard extends StatelessWidget {
   final VoidCallback onToggleLike;
   final VoidCallback onTapComments;
 
-  String _volume(double value) =>
-      value % 1 == 0 ? value.toInt().toString() : value.toStringAsFixed(1);
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final date = MaterialLocalizations.of(
-      context,
-    ).formatMediumDate(workout.date);
+    final date = formatDate(context, workout.date);
 
     return AppCard(
       margin: const EdgeInsets.only(bottom: 8),
@@ -303,7 +300,7 @@ class _WorkoutActivityCard extends StatelessWidget {
                   Text(
                     '${workout.exerciseCount} exercises · '
                     '${workout.setCount} sets · '
-                    '${_volume(workout.totalVolume)} kg',
+                    '${formatVolume(workout.totalVolume)} kg',
                     style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
                 ],
@@ -364,9 +361,6 @@ class _RecordActivityCard extends StatelessWidget {
   final ActivityRecord record;
   final VoidCallback onTapActor;
 
-  String _weight(double value) =>
-      value % 1 == 0 ? value.toInt().toString() : value.toStringAsFixed(1);
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -388,12 +382,12 @@ class _RecordActivityCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Best e1RM ${_weight(record.bestE1rm)} kg '
-            '(${_weight(record.bestE1rmWeight)} × ${record.bestE1rmReps})',
+            'Best e1RM ${formatWeight(record.bestE1rm)} kg '
+            '(${formatWeight(record.bestE1rmWeight)} × ${record.bestE1rmReps})',
             style: TextStyle(color: scheme.onSurfaceVariant),
           ),
           Text(
-            'Top set ${_weight(record.bestWeight)} kg × '
+            'Top set ${formatWeight(record.bestWeight)} kg × '
             '${record.bestWeightReps}',
             style: TextStyle(color: scheme.onSurfaceVariant),
           ),
@@ -461,29 +455,10 @@ class _ActorAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final initials = Text(
-      actor.initials,
-      style: TextStyle(
-        color: scheme.onPrimaryContainer,
-        fontWeight: FontWeight.bold,
-      ),
-    );
-
-    return CircleAvatar(
+    return UserAvatar(
+      url: actor.avatarUrl,
+      initials: actor.initials,
       radius: 20,
-      backgroundColor: scheme.primaryContainer,
-      child: actor.avatarUrl == null || actor.avatarUrl!.isEmpty
-          ? initials
-          : ClipOval(
-              child: Image(
-                image: NetworkImage(actor.avatarUrl!),
-                width: 40,
-                height: 40,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => initials,
-              ),
-            ),
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
+import 'package:virtus_app/utils/formatters.dart';
 import 'package:virtus_app/widgets/common/app_card.dart';
 
 class PersonalRecordCard extends StatelessWidget {
@@ -13,12 +14,6 @@ class PersonalRecordCard extends StatelessWidget {
   final PersonalRecord record;
   final VoidCallback? onAddManualPr;
   final VoidCallback? onDeleteManualPr;
-
-  String _weight(double value) =>
-      value % 1 == 0 ? value.toInt().toString() : value.toStringAsFixed(1);
-
-  String _volume(double value) =>
-      value % 1 == 0 ? value.toInt().toString() : value.toStringAsFixed(0);
 
   @override
   Widget build(BuildContext context) {
@@ -70,13 +65,13 @@ class PersonalRecordCard extends StatelessWidget {
             children: [
               metric(
                 'Best e1RM',
-                '${_weight(record.bestEstimatedOneRm.estimatedOneRm)} kg',
-                '${_weight(record.bestEstimatedOneRm.weight)} × '
+                '${formatWeight(record.bestEstimatedOneRm.estimatedOneRm)} kg',
+                '${formatWeight(record.bestEstimatedOneRm.weight)} × '
                     '${record.bestEstimatedOneRm.reps}',
               ),
               metric(
                 'Top set',
-                '${_weight(record.bestWeight.weight)} kg',
+                '${formatWeight(record.bestWeight.weight)} kg',
                 '${record.bestWeight.reps} reps',
               ),
             ],
@@ -87,14 +82,14 @@ class PersonalRecordCard extends StatelessWidget {
             children: [
               metric(
                 'Best volume',
-                '${_volume(record.bestVolume.volume)} kg',
-                '${_weight(record.bestVolume.weight)} × '
+                '${formatWholeVolume(record.bestVolume.volume)} kg',
+                '${formatWeight(record.bestVolume.weight)} × '
                     '${record.bestVolume.reps}',
               ),
               metric(
                 'Most reps',
                 '${record.bestReps.reps}',
-                '@ ${_weight(record.bestReps.weight)} kg',
+                '@ ${formatWeight(record.bestReps.weight)} kg',
               ),
             ],
           ),
@@ -105,7 +100,7 @@ class PersonalRecordCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Manual ${manual.repCount}RM: '
-                    '${_weight(manual.weight)} kg',
+                    '${formatWeight(manual.weight)} kg',
                     key: ValueKey('manual-pr-${record.templateId}'),
                     style: TextStyle(
                       fontSize: 12,

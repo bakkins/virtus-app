@@ -15,6 +15,7 @@ import 'package:virtus_app/services/image_picker_service.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
 import 'package:virtus_app/utils/username.dart';
 import 'package:virtus_app/widgets/common/app_card.dart';
+import 'package:virtus_app/widgets/user_avatar.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
@@ -431,35 +432,12 @@ class _AvatarPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final initialsWidget = Text(
-      initials,
+    return UserAvatar(
       key: const Key('profile-avatar-initials'),
-      style: TextStyle(
-        color: scheme.onPrimaryContainer,
-        fontSize: 32,
-        fontWeight: FontWeight.bold,
-      ),
-    );
-
-    final ImageProvider? image = bytes != null
-        ? MemoryImage(bytes!)
-        : (url != null && url!.isNotEmpty ? NetworkImage(url!) : null);
-
-    return CircleAvatar(
+      url: url,
+      initials: initials,
       radius: 48,
-      backgroundColor: scheme.primaryContainer,
-      child: image == null
-          ? initialsWidget
-          : ClipOval(
-              child: Image(
-                image: image,
-                width: 96,
-                height: 96,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => initialsWidget,
-              ),
-            ),
+      bytes: bytes,
     );
   }
 }

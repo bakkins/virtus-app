@@ -9,6 +9,8 @@ import 'package:virtus_app/screens/friends_screen.dart';
 import 'package:virtus_app/screens/history_detail_screen.dart';
 import 'package:virtus_app/screens/member_profile_screen.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
+import 'package:virtus_app/utils/formatters.dart';
+import 'package:virtus_app/widgets/user_avatar.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({
@@ -343,7 +345,7 @@ class _NotificationTile extends StatelessWidget {
     if (difference.inHours < 1) return '${difference.inMinutes}m';
     if (difference.inDays < 1) return '${difference.inHours}h';
     if (difference.inDays < 7) return '${difference.inDays}d';
-    return MaterialLocalizations.of(context).formatMediumDate(local);
+    return formatDate(context, local);
   }
 }
 
@@ -354,29 +356,10 @@ class _NotificationAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final initials = Text(
-      actor.initials,
-      style: TextStyle(
-        color: scheme.onPrimaryContainer,
-        fontWeight: FontWeight.bold,
-      ),
-    );
-
-    return CircleAvatar(
+    return UserAvatar(
+      url: actor.avatarUrl,
+      initials: actor.initials,
       radius: 20,
-      backgroundColor: scheme.primaryContainer,
-      child: actor.avatarUrl == null || actor.avatarUrl!.isEmpty
-          ? initials
-          : ClipOval(
-              child: Image(
-                image: NetworkImage(actor.avatarUrl!),
-                width: 40,
-                height: 40,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => initials,
-              ),
-            ),
     );
   }
 }

@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 import 'package:virtus_app/data/database.dart' hide ExerciseTemplate;
 import 'package:virtus_app/data/local_account.dart';
 import 'package:virtus_app/data/local_owner.dart';
+import 'package:virtus_app/domain/progression_rules.dart';
 import 'package:virtus_app/models/exercise_template.dart'
     show ExerciseTemplate, ManualPrSyncRecord;
 import 'package:virtus_app/models/exercise_type.dart';
@@ -371,10 +372,18 @@ class DriftStatisticsRepository implements StatisticsRepository {
         bodyweight: bodyweight,
       );
       final rir = set.rir < 0 ? 0 : set.rir;
+      final creditedRir = rir > ProgressionRules.maxRirCredit
+          ? ProgressionRules.maxRirCredit
+          : rir;
       final estimatedOneRm =
-          load * (1 + (set.reps + (rir > 5 ? 5 : rir)) / 30.0);
+          load *
+          (1 + (set.reps + creditedRir) / ProgressionRules.strengthRirDivisor);
       final volume =
-          load * set.reps * (1 - rir * 0.05).clamp(0.5, 1.0).toDouble();
+          load *
+          set.reps *
+          (1 - rir * ProgressionRules.volumeRirPenalty)
+              .clamp(ProgressionRules.minVolumeFactor, 1.0)
+              .toDouble();
 
       final key = '$exerciseKey|${workout.id}';
       final accumulator = accumulators.putIfAbsent(
@@ -511,18 +520,20 @@ class DriftStatisticsRepository implements StatisticsRepository {
     if (previous == null) return ProgressionStatus.newLift;
 
     final progressing =
-        (strengthChange != null && strengthChange > 1.5) ||
         (strengthChange != null &&
-            strengthChange >= -0.5 &&
+            strengthChange > ProgressionRules.strengthProgressBuffer) ||
+        (strengthChange != null &&
+            strengthChange >= ProgressionRules.strengthHoldBuffer &&
             avgRirChange != null &&
-            avgRirChange >= 0.5);
+            avgRirChange >= ProgressionRules.rirProgressThreshold);
     if (progressing) return ProgressionStatus.progressing;
 
     final falling =
-        (strengthChange != null && strengthChange < -1.5) ||
+        (strengthChange != null &&
+            strengthChange < ProgressionRules.strengthFallBuffer) ||
         (latest.avgReps < previous.avgReps &&
             avgRirChange != null &&
-            avgRirChange <= -1.0);
+            avgRirChange <= ProgressionRules.rirFallThreshold);
     if (falling) return ProgressionStatus.falling;
 
     return ProgressionStatus.holding;

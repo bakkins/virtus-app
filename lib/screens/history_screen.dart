@@ -4,6 +4,7 @@ import 'package:virtus_app/repositories/workout_repository.dart';
 import 'package:virtus_app/screens/history_detail_screen.dart';
 import 'package:virtus_app/screens/history_grouping.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
+import 'package:virtus_app/utils/formatters.dart';
 import 'package:virtus_app/widgets/common/app_card.dart';
 import 'package:virtus_app/widgets/common/section_title.dart';
 
@@ -209,8 +210,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final thisWeek = startOfWeek(DateTime.now());
     if (start.isAtSameMomentAs(thisWeek)) return 'This week';
     if (start.isAtSameMomentAs(addDays(thisWeek, -7))) return 'Last week';
-    final date = MaterialLocalizations.of(context).formatMediumDate(start);
-    return 'Week of $date';
+    return 'Week of ${formatDate(context, start)}';
   }
 
   String _dateKey(DateTime date) => '${date.year}-${date.month}-${date.day}';
@@ -222,16 +222,11 @@ class _HistoryTile extends StatelessWidget {
 
   const _HistoryTile({required this.workout, required this.repository});
 
-  String _volumeText(double value) =>
-      value % 1 == 0 ? value.toInt().toString() : value.toStringAsFixed(1);
-
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final tokens = context.appTokens;
-    final date = MaterialLocalizations.of(
-      context,
-    ).formatMediumDate(workout.date);
+    final date = formatDate(context, workout.date);
 
     return AppCard(
       margin: EdgeInsets.only(bottom: tokens.spacing.md),
@@ -241,7 +236,7 @@ class _HistoryTile extends StatelessWidget {
         title: Text(workout.name),
         subtitle: Text(
           '$date · ${workout.exercises.length} exercises · '
-          '${workout.totalSets} sets · ${_volumeText(workout.totalVolume)} kg',
+          '${workout.totalSets} sets · ${formatVolume(workout.totalVolume)} kg',
         ),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => Navigator.of(context).push(

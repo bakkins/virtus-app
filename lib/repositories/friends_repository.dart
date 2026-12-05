@@ -89,7 +89,9 @@ class SupabaseFriendsRepository implements FriendsRepository {
   @override
   Future<List<FriendUser>> loadRequests() async {
     final rows = await _loadRelationshipRows(status: 'pending');
-    final users = await _mapRows(rows.where((row) => row['status'] == 'pending'));
+    final users = await _mapRows(
+      rows.where((row) => row['status'] == 'pending'),
+    );
     users.sort((a, b) {
       if (a.incoming == b.incoming) return 0;
       return a.incoming ? -1 : 1;
@@ -122,7 +124,7 @@ class SupabaseFriendsRepository implements FriendsRepository {
     return rows.map((row) {
       final map = Map<String, dynamic>.from(row as Map);
       final id = map['id'] as String;
-      final candidate = _profileToUser(map);
+      final candidate = FriendUser.fromProfileRow(map);
       final relationship = byOtherId[id];
       if (relationship == null || relationship.status == null) {
         return candidate;
@@ -234,8 +236,7 @@ class SupabaseFriendsRepository implements FriendsRepository {
       final requester = row['requester_id'] as String;
       final addressee = row['addressee_id'] as String;
       final otherId = requester == user.id ? addressee : requester;
-      final profile =
-          profiles[otherId] ?? FriendUser(id: otherId);
+      final profile = profiles[otherId] ?? FriendUser(id: otherId);
       return profile.copyWith(
         status: FriendshipStatusX.fromValue(row['status']),
         incoming: addressee == user.id,
@@ -255,16 +256,9 @@ class SupabaseFriendsRepository implements FriendsRepository {
     return {
       for (final row in rows)
         (Map<String, dynamic>.from(row as Map)['id'] as String):
-            _profileToUser(Map<String, dynamic>.from(row as Map)),
+            FriendUser.fromProfileRow(Map<String, dynamic>.from(row as Map)),
     };
   }
-
-  FriendUser _profileToUser(Map<String, dynamic> row) => FriendUser(
-    id: row['id'] as String,
-    displayName: row['display_name'] as String? ?? '',
-    username: row['username'] as String?,
-    avatarUrl: row['avatar_url'] as String?,
-  );
 }
 
 String friendErrorMessage(Object error) {

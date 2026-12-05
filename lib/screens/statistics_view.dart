@@ -5,6 +5,7 @@ import 'package:virtus_app/repositories/statistics_repository.dart';
 import 'package:virtus_app/screens/muscle_group_progress_screen.dart';
 import 'package:virtus_app/screens/records_screen.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
+import 'package:virtus_app/utils/formatters.dart';
 import 'package:virtus_app/widgets/common/app_card.dart';
 import 'package:virtus_app/widgets/common/section_title.dart';
 import 'package:virtus_app/widgets/goals_dashboard.dart';
@@ -49,9 +50,6 @@ class _StatisticsViewState extends State<StatisticsView> {
       });
     }
   }
-
-  String _format(double value) =>
-      value % 1 == 0 ? value.toInt().toString() : value.toStringAsFixed(1);
 
   @override
   Widget build(BuildContext context) {
@@ -101,7 +99,7 @@ class _StatisticsViewState extends State<StatisticsView> {
                 Expanded(
                   child: _MetricCard(
                     label: 'Volume',
-                    value: _format(overview.volumeThisWeek),
+                    value: formatVolume(overview.volumeThisWeek),
                     icon: Icons.stacked_bar_chart,
                   ),
                 ),

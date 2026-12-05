@@ -287,18 +287,10 @@ class SupabaseActivityRepository implements ActivityRepository {
 
     return {
       for (final row in rows)
-        (Map<String, dynamic>.from(row as Map)['id'] as String): _profileToUser(
-          Map<String, dynamic>.from(row as Map),
-        ),
+        (Map<String, dynamic>.from(row as Map)['id'] as String):
+            FriendUser.fromProfileRow(Map<String, dynamic>.from(row as Map)),
     };
   }
-
-  FriendUser _profileToUser(Map<String, dynamic> row) => FriendUser(
-    id: row['id'] as String,
-    displayName: row['display_name'] as String? ?? '',
-    username: row['username'] as String?,
-    avatarUrl: row['avatar_url'] as String?,
-  );
 
   ActivityWorkout _workoutFromMap(
     Map<String, dynamic> row,

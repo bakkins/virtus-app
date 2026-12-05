@@ -5,6 +5,7 @@ import 'package:virtus_app/repositories/profile_content_repository.dart';
 import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/screens/member_profile_screen.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
+import 'package:virtus_app/widgets/user_avatar.dart';
 import 'package:virtus_app/widgets/common/app_card.dart';
 import 'package:virtus_app/widgets/common/section_title.dart';
 
@@ -354,29 +355,6 @@ class _Avatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final initials = Text(
-      user.initials,
-      style: TextStyle(
-        color: scheme.onPrimaryContainer,
-        fontWeight: FontWeight.bold,
-      ),
-    );
-
-    return CircleAvatar(
-      radius: 20,
-      backgroundColor: scheme.primaryContainer,
-      child: user.avatarUrl == null || user.avatarUrl!.isEmpty
-          ? initials
-          : ClipOval(
-              child: Image(
-                image: NetworkImage(user.avatarUrl!),
-                width: 40,
-                height: 40,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => initials,
-              ),
-            ),
-    );
+    return UserAvatar(url: user.avatarUrl, initials: user.initials, radius: 20);
   }
 }

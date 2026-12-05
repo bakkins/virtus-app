@@ -5,6 +5,8 @@ import 'package:virtus_app/repositories/profile_content_repository.dart';
 import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/screens/history_detail_screen.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
+import 'package:virtus_app/utils/formatters.dart';
+import 'package:virtus_app/widgets/user_avatar.dart';
 import 'package:virtus_app/widgets/common/app_card.dart';
 import 'package:virtus_app/widgets/common/section_title.dart';
 
@@ -218,32 +220,14 @@ class _ProfileHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final tokens = context.appTokens;
-    final initials = Text(
-      profile.initials,
-      style: TextStyle(
-        color: scheme.onPrimaryContainer,
-        fontSize: 32,
-        fontWeight: FontWeight.bold,
-      ),
-    );
 
     return AppCard(
       child: Column(
         children: [
-          CircleAvatar(
+          UserAvatar(
+            url: profile.avatarUrl,
+            initials: profile.initials,
             radius: 48,
-            backgroundColor: scheme.primaryContainer,
-            child: profile.avatarUrl == null || profile.avatarUrl!.isEmpty
-                ? initials
-                : ClipOval(
-                    child: Image(
-                      image: NetworkImage(profile.avatarUrl!),
-                      width: 96,
-                      height: 96,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => initials,
-                    ),
-                  ),
           ),
           SizedBox(height: tokens.spacing.sm),
           Text(
@@ -270,12 +254,6 @@ class _RecordCard extends StatelessWidget {
 
   final MemberPersonalRecord record;
 
-  String _weight(double value) =>
-      value % 1 == 0 ? value.toInt().toString() : value.toStringAsFixed(1);
-
-  String _volume(double value) =>
-      value % 1 == 0 ? value.toInt().toString() : value.toStringAsFixed(0);
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -295,23 +273,23 @@ class _RecordCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Best e1RM ${_weight(record.bestE1rm)} kg '
-            '(${_weight(record.bestE1rmWeight)} × ${record.bestE1rmReps})',
+            'Best e1RM ${formatWeight(record.bestE1rm)} kg '
+            '(${formatWeight(record.bestE1rmWeight)} × ${record.bestE1rmReps})',
             style: TextStyle(color: scheme.onSurfaceVariant),
           ),
           Text(
-            'Top set ${_weight(record.bestWeight)} kg × '
+            'Top set ${formatWeight(record.bestWeight)} kg × '
             '${record.bestWeightReps}',
             style: TextStyle(color: scheme.onSurfaceVariant),
           ),
           Text(
-            'Best volume ${_volume(record.bestVolume)} kg '
-            '(${_weight(record.bestVolumeWeight)} × ${record.bestVolumeReps})',
+            'Best volume ${formatWholeVolume(record.bestVolume)} kg '
+            '(${formatWeight(record.bestVolumeWeight)} × ${record.bestVolumeReps})',
             style: TextStyle(color: scheme.onSurfaceVariant),
           ),
           Text(
             'Best reps ${record.bestReps} @ '
-            '${_weight(record.bestRepsWeight)} kg',
+            '${formatWeight(record.bestRepsWeight)} kg',
             style: TextStyle(color: scheme.onSurfaceVariant),
           ),
         ],
@@ -326,14 +304,9 @@ class _WorkoutCard extends StatelessWidget {
   final MemberWorkoutSummary workout;
   final VoidCallback onTap;
 
-  String _volume(double value) =>
-      value % 1 == 0 ? value.toInt().toString() : value.toStringAsFixed(1);
-
   @override
   Widget build(BuildContext context) {
-    final date = MaterialLocalizations.of(
-      context,
-    ).formatMediumDate(workout.date);
+    final date = formatDate(context, workout.date);
 
     return AppCard(
       margin: const EdgeInsets.only(bottom: 8),
@@ -342,7 +315,7 @@ class _WorkoutCard extends StatelessWidget {
         title: Text(workout.name),
         subtitle: Text(
           '$date · ${workout.exerciseCount} exercises · '
-          '${workout.setCount} sets · ${_volume(workout.totalVolume)} kg',
+          '${workout.setCount} sets · ${formatVolume(workout.totalVolume)} kg',
         ),
         trailing: workout.showDetails
             ? const Icon(Icons.chevron_right)

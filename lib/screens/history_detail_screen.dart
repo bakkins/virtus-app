@@ -3,6 +3,7 @@ import 'package:virtus_app/models/visibility.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/repositories/workout_repository.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
+import 'package:virtus_app/utils/formatters.dart';
 import 'package:virtus_app/widgets/common/app_card.dart';
 import 'package:virtus_app/widgets/workout_sharing_dialog.dart';
 
@@ -26,9 +27,6 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
   bool _saving = false;
 
   Workout get _workout => widget.workout;
-
-  String _weightText(double value) =>
-      value % 1 == 0 ? value.toInt().toString() : value.toString();
 
   Future<void> _editSharing() async {
     final repository = widget.repository;
@@ -76,9 +74,7 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final tokens = context.appTokens;
-    final date = MaterialLocalizations.of(
-      context,
-    ).formatMediumDate(_workout.date);
+    final date = formatDate(context, _workout.date);
     final canEditSharing = widget.repository != null;
 
     return Scaffold(
@@ -138,7 +134,7 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 6),
                       child: Text(
-                        '${i + 1}. ${_weightText(exercise.sets[i].weight)} kg × '
+                        '${i + 1}. ${formatWeight(exercise.sets[i].weight)} kg × '
                         '${exercise.sets[i].reps} reps @ RIR ${exercise.sets[i].rir}',
                         style: TextStyle(color: colorScheme.onSurfaceVariant),
                       ),

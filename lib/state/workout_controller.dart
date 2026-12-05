@@ -26,18 +26,15 @@ class WorkoutController extends ChangeNotifier {
     Workout? workout,
     required this._repository,
     this._statisticsRepository,
-  }) : _workout =
-           workout ??
-           Workout(
-             name: defaultWorkoutName(),
-             date: DateTime.now(),
-             exercises: [],
-           );
+  }) : _workout = workout ?? emptyDraft();
 
   static String defaultWorkoutName([DateTime? date]) {
     final value = date ?? DateTime.now();
     return 'Workout · ${value.day}/${value.month}';
   }
+
+  static Workout emptyDraft() =>
+      Workout(name: defaultWorkoutName(), date: DateTime.now(), exercises: []);
 
   void _notify() {
     _workout.updatedAt = DateTime.now();
@@ -66,13 +63,7 @@ class WorkoutController extends ChangeNotifier {
     _saveTimer?.cancel();
     _saveFuture = null;
     _sourceRoutineName = null;
-    _workout =
-        workout ??
-        Workout(
-          name: defaultWorkoutName(),
-          date: DateTime.now(),
-          exercises: [],
-        );
+    _workout = workout ?? emptyDraft();
     invalidateHints();
     notifyListeners();
   }
@@ -260,11 +251,7 @@ class WorkoutController extends ChangeNotifier {
   Future<void> discardWorkout() async {
     _saveTimer?.cancel();
     await _saveFuture;
-    _workout = Workout(
-      name: defaultWorkoutName(),
-      date: DateTime.now(),
-      exercises: [],
-    );
+    _workout = emptyDraft();
     _sourceRoutineName = null;
     _saveFuture = null;
     invalidateHints();
@@ -288,11 +275,7 @@ class WorkoutController extends ChangeNotifier {
       return false;
     }
 
-    _workout = Workout(
-      name: defaultWorkoutName(),
-      date: DateTime.now(),
-      exercises: [],
-    );
+    _workout = emptyDraft();
     _sourceRoutineName = null;
     _saveFuture = null;
     invalidateHints();

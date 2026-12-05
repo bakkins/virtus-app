@@ -3,8 +3,6 @@ import 'package:virtus_app/models/exercise.dart';
 import 'package:virtus_app/models/visibility.dart';
 
 class Workout {
-  static const int schemaVersion = 1;
-
   final String id;
   String name;
   DateTime date;
@@ -50,7 +48,6 @@ class Workout {
   });
 
   Map<String, dynamic> toJson() => {
-    'schemaVersion': schemaVersion,
     'id': id,
     'name': name,
     'date': date.toIso8601String(),
