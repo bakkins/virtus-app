@@ -694,6 +694,16 @@ void main() {
       NativeDatabase.memory(
         setup: (raw) {
           raw.execute('''
+            CREATE TABLE workouts (
+              id TEXT NOT NULL PRIMARY KEY
+            )
+          ''');
+          raw.execute('''
+            CREATE TABLE exercise_templates (
+              id TEXT NOT NULL PRIMARY KEY
+            )
+          ''');
+          raw.execute('''
             CREATE TABLE routines (
               id TEXT NOT NULL PRIMARY KEY,
               owner_id TEXT NOT NULL DEFAULT 'local',

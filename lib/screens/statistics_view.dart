@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:virtus_app/models/progression.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
+import 'package:virtus_app/screens/muscle_group_progress_screen.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
 import 'package:virtus_app/widgets/common/app_card.dart';
 import 'package:virtus_app/widgets/common/section_title.dart';
@@ -138,10 +139,10 @@ class _StatisticsViewState extends State<StatisticsView> {
   }
 
   void _openGroup(BuildContext context, MuscleGroupProgress group) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (_) => _MuscleGroupSheet(group: group),
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => MuscleGroupProgressScreen(group: group),
+      ),
     );
   }
 }
@@ -306,77 +307,6 @@ class _MuscleGroupCard extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-class _MuscleGroupSheet extends StatelessWidget {
-  const _MuscleGroupSheet({required this.group});
-
-  final MuscleGroupProgress group;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              group.muscleGroup,
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${group.workingSetsThisWeek} working sets · '
-              '${group.volumeThisWeek.toStringAsFixed(0)} volume this week',
-              style: TextStyle(color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 12),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final exercise in _sorted(group.exercises))
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(exercise.name),
-                      subtitle: Text(
-                        '${exercise.latestStrength?.toStringAsFixed(1) ?? '—'} '
-                        'e1RM · ${exercise.sessions.length} sessions',
-                      ),
-                      trailing: Text(
-                        exercise.status.label,
-                        style: TextStyle(
-                          color: _statusColor(exercise.status, scheme),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  List<ExerciseProgress> _sorted(List<ExerciseProgress> exercises) {
-    final sorted = [...exercises];
-    sorted.sort((a, b) {
-      final byStatus = a.status.index.compareTo(b.status.index);
-      if (byStatus != 0) return byStatus;
-      final aChange = a.strengthChangePercent ?? 0;
-      final bChange = b.strengthChangePercent ?? 0;
-      final byChange = bChange.compareTo(aChange);
-      return byChange != 0 ? byChange : a.name.compareTo(b.name);
-    });
-    return sorted;
   }
 }
 

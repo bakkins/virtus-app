@@ -138,7 +138,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.widgetWithText(AppBar, 'Statistics'), findsOneWidget);
-    expect(find.text('No exercises saved yet'), findsOneWidget);
+    expect(
+      find.text('Complete a workout to start tracking progression.'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byKey(const Key('section-settings')));
     await tester.pumpAndSettle();
@@ -476,6 +479,14 @@ void main() {
     expect(find.text('Pull-Up'), findsWidgets);
     expect(find.text('New'), findsWidgets);
     expect(find.textContaining('1 sessions'), findsOneWidget);
+
+    await tester.tap(find.text('Pull-Up').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('3M'), findsOneWidget);
+    expect(find.byKey(const Key('metric-switcher')), findsOneWidget);
+    expect(find.byKey(const Key('exercise-progress-status')), findsOneWidget);
+    expect(find.byKey(const Key('exercise-progress-bar-0')), findsOneWidget);
   });
 
   testWidgets('last-time hints prefill an exercise', (tester) async {
