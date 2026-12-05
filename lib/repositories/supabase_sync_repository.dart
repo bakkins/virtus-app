@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 import 'package:virtus_app/data/local_account.dart';
 import 'package:virtus_app/models/exercise.dart';
 import 'package:virtus_app/models/exercise_template.dart';
+import 'package:virtus_app/models/exercise_type.dart';
 import 'package:virtus_app/models/routine.dart';
 import 'package:virtus_app/models/visibility.dart';
 import 'package:virtus_app/models/workout.dart';
@@ -251,6 +252,7 @@ class SupabaseSyncRepository implements SyncRepository {
       'status': 'completed',
       'visibility': workout.visibility.value,
       'show_details': workout.showDetails,
+      'bodyweight': workout.bodyweight,
       'exercise_count': workout.exercises.length,
       'set_count': workout.totalSets,
       'total_volume': workout.totalVolume,
@@ -350,6 +352,7 @@ class SupabaseSyncRepository implements SyncRepository {
       deletedAt: _parseDate(row['deleted_at']),
       visibility: ContentVisibility.fromValue(row['visibility']),
       showDetails: row['show_details'] as bool? ?? true,
+      bodyweight: (row['bodyweight'] as num?)?.toDouble(),
       exercises: exercises,
     );
   }
@@ -369,6 +372,7 @@ class SupabaseSyncRepository implements SyncRepository {
       'category': localCategory == null || localCategory.isEmpty
           ? remoteCategory
           : localCategory,
+      'exercise_type': template.exerciseType.value,
       'pr_rep_count': template.prRepCount ?? remoteRepCount,
       'created_at': template.createdAt.toUtc().toIso8601String(),
       'updated_at': template.updatedAt.toUtc().toIso8601String(),
@@ -391,6 +395,7 @@ class SupabaseSyncRepository implements SyncRepository {
       category: deletedAt == null
           ? remoteCategory ?? local?.category
           : remoteCategory,
+      exerciseType: ExerciseType.fromValue(row['exercise_type']),
       prRepCount: deletedAt == null
           ? remoteRepCount ?? local?.prRepCount
           : remoteRepCount,

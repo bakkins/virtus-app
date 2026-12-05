@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:virtus_app/data/exercise_library.dart';
+import 'package:virtus_app/models/exercise_type.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
 
@@ -53,23 +54,49 @@ class _AddExerciseBottomSheetState extends State<AddExerciseBottomSheet> {
     return [
       for (final entry in exerciseLibrary)
         if (inGroup(entry.muscleGroup) && matches(entry.name))
-          _ExerciseOption(entry.name, entry.muscleGroup, entry.equipment),
+          _ExerciseOption(
+            entry.name,
+            entry.muscleGroup,
+            entry.equipment,
+            null,
+            entry.exerciseType,
+          ),
       for (final item in saved)
         if (!catalogNames.contains(item.name.toLowerCase()) &&
             inGroup(item.muscleGroup) &&
             matches(item.name))
-          _ExerciseOption(item.name, item.muscleGroup, null, item.id),
+          _ExerciseOption(
+            item.name,
+            item.muscleGroup,
+            null,
+            item.id,
+            item.exerciseType,
+          ),
     ];
   }
 
-  Future<void> _select(String name, String muscleGroup) async {
+  Future<void> _select(
+    String name,
+    String muscleGroup,
+    ExerciseType exerciseType,
+  ) async {
     await widget.repository.ensureTemplate(
       name: name,
       muscleGroup: muscleGroup,
+      exerciseType: exerciseType,
     );
     if (!mounted) return;
     widget.onTemplatesChanged?.call();
     Navigator.of(context).pop(name);
+  }
+
+  Future<void> _createCustom(String initialName) async {
+    final result = await showDialog<_CustomExerciseResult>(
+      context: context,
+      builder: (_) => _CustomExerciseDialog(initialName: initialName),
+    );
+    if (result == null || !mounted) return;
+    await _select(result.name, result.muscleGroup, result.type);
   }
 
   Future<void> _delete(_ExerciseOption option) async {
@@ -134,7 +161,8 @@ class _AddExerciseBottomSheetState extends State<AddExerciseBottomSheet> {
                 const Icon(Icons.add, size: 18),
               ],
             ),
-            onTap: () => _select(option.name, option.muscleGroup),
+            onTap: () =>
+                _select(option.name, option.muscleGroup, option.exerciseType),
           ),
         ),
       );
@@ -214,9 +242,7 @@ class _AddExerciseBottomSheetState extends State<AddExerciseBottomSheet> {
                 label: Text(
                   typed.isEmpty ? 'Create custom exercise' : 'Create "$typed"',
                 ),
-                onPressed: typed.isEmpty
-                    ? null
-                    : () => _select(typed, _customGroup),
+                onPressed: typed.isEmpty ? null : () => _createCustom(typed),
               ),
             ),
           ],
@@ -227,12 +253,129 @@ class _AddExerciseBottomSheetState extends State<AddExerciseBottomSheet> {
 }
 
 class _ExerciseOption {
-  const _ExerciseOption(this.name, this.muscleGroup, this.detail, [this.id]);
+  const _ExerciseOption(
+    this.name,
+    this.muscleGroup,
+    this.detail, [
+    this.id,
+    this.exerciseType = ExerciseType.weighted,
+  ]);
 
   final String name;
   final String muscleGroup;
   final String? detail;
   final String? id;
+  final ExerciseType exerciseType;
+}
+
+class _CustomExerciseResult {
+  const _CustomExerciseResult(this.name, this.muscleGroup, this.type);
+
+  final String name;
+  final String muscleGroup;
+  final ExerciseType type;
+}
+
+class _CustomExerciseDialog extends StatefulWidget {
+  const _CustomExerciseDialog({required this.initialName});
+
+  final String initialName;
+
+  @override
+  State<_CustomExerciseDialog> createState() => _CustomExerciseDialogState();
+}
+
+class _CustomExerciseDialogState extends State<_CustomExerciseDialog> {
+  late final TextEditingController _name = TextEditingController(
+    text: widget.initialName,
+  );
+  String _muscleGroup = 'Full body';
+  ExerciseType _type = ExerciseType.weighted;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Create exercise'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            key: const Key('custom-exercise-name'),
+            controller: _name,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Exercise name',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            key: const Key('custom-exercise-group'),
+            initialValue: _muscleGroup,
+            decoration: const InputDecoration(
+              labelText: 'Muscle group',
+              border: OutlineInputBorder(),
+            ),
+            items: [
+              for (final group in muscleGroups)
+                DropdownMenuItem(value: group, child: Text(group)),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => _muscleGroup = value);
+            },
+          ),
+          const SizedBox(height: 16),
+          Text('Exercise type', style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(height: 8),
+          SegmentedButton<ExerciseType>(
+            key: const Key('custom-exercise-type'),
+            segments: const [
+              ButtonSegment(
+                value: ExerciseType.weighted,
+                label: Text('Weighted'),
+              ),
+              ButtonSegment(
+                value: ExerciseType.bodyweight,
+                label: Text('Bodyweight'),
+              ),
+              ButtonSegment(
+                value: ExerciseType.assisted,
+                label: Text('Assisted'),
+              ),
+            ],
+            selected: {_type},
+            onSelectionChanged: (selection) {
+              setState(() => _type = selection.first);
+            },
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('custom-exercise-save'),
+          onPressed: () {
+            final name = _name.text.trim();
+            if (name.isEmpty) return;
+            Navigator.of(
+              context,
+            ).pop(_CustomExerciseResult(name, _muscleGroup, _type));
+          },
+          child: const Text('Create'),
+        ),
+      ],
+    );
+  }
 }
 
 class _GroupHeader extends StatelessWidget {

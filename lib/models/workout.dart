@@ -13,6 +13,7 @@ class Workout {
   DateTime? deletedAt;
   ContentVisibility visibility;
   bool showDetails;
+  double? bodyweight;
   List<Exercise> exercises;
 
   Workout({
@@ -24,6 +25,7 @@ class Workout {
     this.deletedAt,
     this.visibility = ContentVisibility.private,
     this.showDetails = true,
+    this.bodyweight,
     required this.exercises,
   }) : id = id ?? const Uuid().v4(),
        createdAt = createdAt ?? DateTime.now(),
@@ -52,6 +54,7 @@ class Workout {
     'deletedAt': deletedAt?.toIso8601String(),
     'visibility': visibility.value,
     'showDetails': showDetails,
+    'bodyweight': bodyweight,
     'exercises': exercises.map((e) => e.toJson()).toList(),
   };
 
@@ -64,6 +67,7 @@ class Workout {
     deletedAt: DateTime.tryParse(json['deletedAt'] as String? ?? ''),
     visibility: ContentVisibility.fromValue(json['visibility']),
     showDetails: json['showDetails'] as bool? ?? true,
+    bodyweight: (json['bodyweight'] as num?)?.toDouble(),
     exercises: (json['exercises'] as List<dynamic>)
         .map((e) => Exercise.fromJson(e as Map<String, dynamic>))
         .toList(),

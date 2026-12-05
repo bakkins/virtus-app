@@ -1,9 +1,15 @@
+import 'package:virtus_app/models/exercise_type.dart';
+
 class ExerciseLibraryEntry {
   const ExerciseLibraryEntry(this.name, this.muscleGroup, [this.equipment]);
 
   final String name;
   final String muscleGroup;
   final String? equipment;
+
+  ExerciseType get exerciseType => equipment == 'Bodyweight'
+      ? ExerciseType.bodyweight
+      : ExerciseType.weighted;
 }
 
 const List<String> muscleGroups = <String>[

@@ -5,6 +5,7 @@ import 'package:virtus_app/data/local_account.dart';
 import 'package:virtus_app/data/local_owner.dart';
 import 'package:virtus_app/models/exercise_template.dart'
     show ExerciseTemplate, ManualPrSyncRecord;
+import 'package:virtus_app/models/exercise_type.dart';
 import 'package:virtus_app/repositories/template_resolver.dart';
 
 class SavedExercise {
@@ -12,11 +13,13 @@ class SavedExercise {
     required this.id,
     required this.name,
     required this.muscleGroup,
+    this.exerciseType = ExerciseType.weighted,
   });
 
   final String id;
   final String name;
   final String muscleGroup;
+  final ExerciseType exerciseType;
 }
 
 class SetProgress {
@@ -122,6 +125,7 @@ abstract class StatisticsRepository {
   Future<void> ensureTemplate({
     required String name,
     required String muscleGroup,
+    ExerciseType exerciseType = ExerciseType.weighted,
     bool restoreDeleted = true,
   });
   Future<void> deleteTemplate(String id);
@@ -177,6 +181,7 @@ class DriftStatisticsRepository implements StatisticsRepository {
             id: r.id,
             name: r.name,
             muscleGroup: r.category ?? 'Custom',
+            exerciseType: ExerciseType.fromValue(r.exerciseType),
           ),
         )
         .toList();
@@ -192,6 +197,7 @@ class DriftStatisticsRepository implements StatisticsRepository {
   Future<void> ensureTemplate({
     required String name,
     required String muscleGroup,
+    ExerciseType exerciseType = ExerciseType.weighted,
     bool restoreDeleted = true,
   }) async {
     await resolveExerciseTemplate(
@@ -199,6 +205,7 @@ class DriftStatisticsRepository implements StatisticsRepository {
       ownerId: _owner,
       name: name,
       category: muscleGroup,
+      exerciseType: exerciseType,
       restoreDeleted: restoreDeleted,
     );
   }
@@ -568,6 +575,7 @@ class DriftStatisticsRepository implements StatisticsRepository {
             name: row.name,
             normalizedName: row.normalizedName,
             category: row.category,
+            exerciseType: ExerciseType.fromValue(row.exerciseType),
             prRepCount: row.prRepCount,
             createdAt: row.createdAt,
             updatedAt: row.updatedAt,
@@ -597,6 +605,7 @@ class DriftStatisticsRepository implements StatisticsRepository {
               name: template.name,
               normalizedName: template.normalizedName,
               category: Value(template.category),
+              exerciseType: Value(template.exerciseType.value),
               prRepCount: Value(template.prRepCount),
               createdAt: template.createdAt,
               updatedAt: template.updatedAt,
@@ -612,6 +621,7 @@ class DriftStatisticsRepository implements StatisticsRepository {
       ExerciseTemplatesCompanion(
         name: Value(template.name),
         category: Value(template.category),
+        exerciseType: Value(template.exerciseType.value),
         prRepCount: Value(template.prRepCount),
         updatedAt: Value(template.updatedAt),
         deletedAt: Value(template.deletedAt),

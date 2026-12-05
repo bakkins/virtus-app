@@ -64,6 +64,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
               .write(
                 db.WorkoutsCompanion(
                   status: const Value(_completed),
+                  bodyweight: Value(workout.bodyweight),
                   updatedAt: Value(DateTime.now()),
                 ),
               );
@@ -168,6 +169,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
             status: Value(status),
             visibility: Value(workout.visibility.value),
             showDetails: Value(workout.showDetails),
+            bodyweight: Value(workout.bodyweight),
           ),
         );
 
@@ -260,6 +262,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
       deletedAt: row.deletedAt,
       visibility: ContentVisibility.fromValue(row.visibility),
       showDetails: row.showDetails,
+      bodyweight: row.bodyweight,
       exercises: exercises,
     );
   }

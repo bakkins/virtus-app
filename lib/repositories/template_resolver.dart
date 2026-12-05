@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 import 'package:virtus_app/data/database.dart' as db;
+import 'package:virtus_app/models/exercise_type.dart';
 
 /// Finds (or creates) the exercise template for [name].
 ///
@@ -13,6 +14,7 @@ Future<String> resolveExerciseTemplate(
   required String ownerId,
   required String name,
   String? category,
+  ExerciseType exerciseType = ExerciseType.weighted,
   String? templateId,
   DateTime? now,
   bool restoreDeleted = true,
@@ -31,6 +33,7 @@ Future<String> resolveExerciseTemplate(
         database,
         row: row,
         category: categoryValue,
+        exerciseType: exerciseType,
         timestamp: timestamp,
         restoreDeleted: restoreDeleted,
       );
@@ -56,6 +59,7 @@ Future<String> resolveExerciseTemplate(
       database,
       row: existing,
       category: categoryValue,
+      exerciseType: exerciseType,
       timestamp: timestamp,
       restoreDeleted: restoreDeleted,
     );
@@ -72,6 +76,7 @@ Future<String> resolveExerciseTemplate(
           name: trimmed,
           normalizedName: normalized,
           category: Value(categoryValue),
+          exerciseType: Value(exerciseType.value),
           createdAt: timestamp,
           updatedAt: timestamp,
         ),
@@ -83,12 +88,14 @@ Future<void> _applyChanges(
   db.AppDatabase database, {
   required db.ExerciseTemplate row,
   required String? category,
+  required ExerciseType exerciseType,
   required DateTime timestamp,
   required bool restoreDeleted,
 }) async {
   final shouldRestore = restoreDeleted && row.deletedAt != null;
   final shouldUpdateCategory = category != null && row.category != category;
-  if (!shouldRestore && !shouldUpdateCategory) return;
+  final shouldUpdateType = row.exerciseType != exerciseType.value;
+  if (!shouldRestore && !shouldUpdateCategory && !shouldUpdateType) return;
 
   await (database.update(
     database.exerciseTemplates,
@@ -98,6 +105,9 @@ Future<void> _applyChanges(
           ? const Value<DateTime?>(null)
           : const Value.absent(),
       category: shouldUpdateCategory ? Value(category) : const Value.absent(),
+      exerciseType: shouldUpdateType
+          ? Value(exerciseType.value)
+          : const Value.absent(),
       updatedAt: Value(timestamp),
     ),
   );

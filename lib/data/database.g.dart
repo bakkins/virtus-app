@@ -117,6 +117,17 @@ class $WorkoutsTable extends Workouts with TableInfo<$WorkoutsTable, Workout> {
     ),
     defaultValue: const Constant(true),
   );
+  static const VerificationMeta _bodyweightMeta = const VerificationMeta(
+    'bodyweight',
+  );
+  @override
+  late final GeneratedColumn<double> bodyweight = GeneratedColumn<double>(
+    'bodyweight',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _schemaVersionMeta = const VerificationMeta(
     'schemaVersion',
   );
@@ -141,6 +152,7 @@ class $WorkoutsTable extends Workouts with TableInfo<$WorkoutsTable, Workout> {
     status,
     visibility,
     showDetails,
+    bodyweight,
     schemaVersion,
   ];
   @override
@@ -225,6 +237,12 @@ class $WorkoutsTable extends Workouts with TableInfo<$WorkoutsTable, Workout> {
         ),
       );
     }
+    if (data.containsKey('bodyweight')) {
+      context.handle(
+        _bodyweightMeta,
+        bodyweight.isAcceptableOrUnknown(data['bodyweight']!, _bodyweightMeta),
+      );
+    }
     if (data.containsKey('schema_version')) {
       context.handle(
         _schemaVersionMeta,
@@ -283,6 +301,10 @@ class $WorkoutsTable extends Workouts with TableInfo<$WorkoutsTable, Workout> {
         DriftSqlType.bool,
         data['${effectivePrefix}show_details'],
       )!,
+      bodyweight: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}bodyweight'],
+      ),
       schemaVersion: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}schema_version'],
@@ -307,6 +329,7 @@ class Workout extends DataClass implements Insertable<Workout> {
   final String status;
   final String visibility;
   final bool showDetails;
+  final double? bodyweight;
   final int schemaVersion;
   const Workout({
     required this.id,
@@ -319,6 +342,7 @@ class Workout extends DataClass implements Insertable<Workout> {
     required this.status,
     required this.visibility,
     required this.showDetails,
+    this.bodyweight,
     required this.schemaVersion,
   });
   @override
@@ -336,6 +360,9 @@ class Workout extends DataClass implements Insertable<Workout> {
     map['status'] = Variable<String>(status);
     map['visibility'] = Variable<String>(visibility);
     map['show_details'] = Variable<bool>(showDetails);
+    if (!nullToAbsent || bodyweight != null) {
+      map['bodyweight'] = Variable<double>(bodyweight);
+    }
     map['schema_version'] = Variable<int>(schemaVersion);
     return map;
   }
@@ -354,6 +381,9 @@ class Workout extends DataClass implements Insertable<Workout> {
       status: Value(status),
       visibility: Value(visibility),
       showDetails: Value(showDetails),
+      bodyweight: bodyweight == null && nullToAbsent
+          ? const Value.absent()
+          : Value(bodyweight),
       schemaVersion: Value(schemaVersion),
     );
   }
@@ -374,6 +404,7 @@ class Workout extends DataClass implements Insertable<Workout> {
       status: serializer.fromJson<String>(json['status']),
       visibility: serializer.fromJson<String>(json['visibility']),
       showDetails: serializer.fromJson<bool>(json['showDetails']),
+      bodyweight: serializer.fromJson<double?>(json['bodyweight']),
       schemaVersion: serializer.fromJson<int>(json['schemaVersion']),
     );
   }
@@ -391,6 +422,7 @@ class Workout extends DataClass implements Insertable<Workout> {
       'status': serializer.toJson<String>(status),
       'visibility': serializer.toJson<String>(visibility),
       'showDetails': serializer.toJson<bool>(showDetails),
+      'bodyweight': serializer.toJson<double?>(bodyweight),
       'schemaVersion': serializer.toJson<int>(schemaVersion),
     };
   }
@@ -406,6 +438,7 @@ class Workout extends DataClass implements Insertable<Workout> {
     String? status,
     String? visibility,
     bool? showDetails,
+    Value<double?> bodyweight = const Value.absent(),
     int? schemaVersion,
   }) => Workout(
     id: id ?? this.id,
@@ -418,6 +451,7 @@ class Workout extends DataClass implements Insertable<Workout> {
     status: status ?? this.status,
     visibility: visibility ?? this.visibility,
     showDetails: showDetails ?? this.showDetails,
+    bodyweight: bodyweight.present ? bodyweight.value : this.bodyweight,
     schemaVersion: schemaVersion ?? this.schemaVersion,
   );
   Workout copyWithCompanion(WorkoutsCompanion data) {
@@ -436,6 +470,9 @@ class Workout extends DataClass implements Insertable<Workout> {
       showDetails: data.showDetails.present
           ? data.showDetails.value
           : this.showDetails,
+      bodyweight: data.bodyweight.present
+          ? data.bodyweight.value
+          : this.bodyweight,
       schemaVersion: data.schemaVersion.present
           ? data.schemaVersion.value
           : this.schemaVersion,
@@ -455,6 +492,7 @@ class Workout extends DataClass implements Insertable<Workout> {
           ..write('status: $status, ')
           ..write('visibility: $visibility, ')
           ..write('showDetails: $showDetails, ')
+          ..write('bodyweight: $bodyweight, ')
           ..write('schemaVersion: $schemaVersion')
           ..write(')'))
         .toString();
@@ -472,6 +510,7 @@ class Workout extends DataClass implements Insertable<Workout> {
     status,
     visibility,
     showDetails,
+    bodyweight,
     schemaVersion,
   );
   @override
@@ -488,6 +527,7 @@ class Workout extends DataClass implements Insertable<Workout> {
           other.status == this.status &&
           other.visibility == this.visibility &&
           other.showDetails == this.showDetails &&
+          other.bodyweight == this.bodyweight &&
           other.schemaVersion == this.schemaVersion);
 }
 
@@ -502,6 +542,7 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
   final Value<String> status;
   final Value<String> visibility;
   final Value<bool> showDetails;
+  final Value<double?> bodyweight;
   final Value<int> schemaVersion;
   final Value<int> rowid;
   const WorkoutsCompanion({
@@ -515,6 +556,7 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
     this.status = const Value.absent(),
     this.visibility = const Value.absent(),
     this.showDetails = const Value.absent(),
+    this.bodyweight = const Value.absent(),
     this.schemaVersion = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -529,6 +571,7 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
     this.status = const Value.absent(),
     this.visibility = const Value.absent(),
     this.showDetails = const Value.absent(),
+    this.bodyweight = const Value.absent(),
     this.schemaVersion = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -547,6 +590,7 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
     Expression<String>? status,
     Expression<String>? visibility,
     Expression<bool>? showDetails,
+    Expression<double>? bodyweight,
     Expression<int>? schemaVersion,
     Expression<int>? rowid,
   }) {
@@ -561,6 +605,7 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
       if (status != null) 'status': status,
       if (visibility != null) 'visibility': visibility,
       if (showDetails != null) 'show_details': showDetails,
+      if (bodyweight != null) 'bodyweight': bodyweight,
       if (schemaVersion != null) 'schema_version': schemaVersion,
       if (rowid != null) 'rowid': rowid,
     });
@@ -577,6 +622,7 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
     Value<String>? status,
     Value<String>? visibility,
     Value<bool>? showDetails,
+    Value<double?>? bodyweight,
     Value<int>? schemaVersion,
     Value<int>? rowid,
   }) {
@@ -591,6 +637,7 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
       status: status ?? this.status,
       visibility: visibility ?? this.visibility,
       showDetails: showDetails ?? this.showDetails,
+      bodyweight: bodyweight ?? this.bodyweight,
       schemaVersion: schemaVersion ?? this.schemaVersion,
       rowid: rowid ?? this.rowid,
     );
@@ -629,6 +676,9 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
     if (showDetails.present) {
       map['show_details'] = Variable<bool>(showDetails.value);
     }
+    if (bodyweight.present) {
+      map['bodyweight'] = Variable<double>(bodyweight.value);
+    }
     if (schemaVersion.present) {
       map['schema_version'] = Variable<int>(schemaVersion.value);
     }
@@ -651,6 +701,7 @@ class WorkoutsCompanion extends UpdateCompanion<Workout> {
           ..write('status: $status, ')
           ..write('visibility: $visibility, ')
           ..write('showDetails: $showDetails, ')
+          ..write('bodyweight: $bodyweight, ')
           ..write('schemaVersion: $schemaVersion, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -716,6 +767,18 @@ class $ExerciseTemplatesTable extends ExerciseTemplates
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _exerciseTypeMeta = const VerificationMeta(
+    'exerciseType',
+  );
+  @override
+  late final GeneratedColumn<String> exerciseType = GeneratedColumn<String>(
+    'exercise_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('weighted'),
+  );
   static const VerificationMeta _prRepCountMeta = const VerificationMeta(
     'prRepCount',
   );
@@ -767,6 +830,7 @@ class $ExerciseTemplatesTable extends ExerciseTemplates
     name,
     normalizedName,
     category,
+    exerciseType,
     prRepCount,
     createdAt,
     updatedAt,
@@ -818,6 +882,15 @@ class $ExerciseTemplatesTable extends ExerciseTemplates
       context.handle(
         _categoryMeta,
         category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
+    }
+    if (data.containsKey('exercise_type')) {
+      context.handle(
+        _exerciseTypeMeta,
+        exerciseType.isAcceptableOrUnknown(
+          data['exercise_type']!,
+          _exerciseTypeMeta,
+        ),
       );
     }
     if (data.containsKey('pr_rep_count')) {
@@ -880,6 +953,10 @@ class $ExerciseTemplatesTable extends ExerciseTemplates
         DriftSqlType.string,
         data['${effectivePrefix}category'],
       ),
+      exerciseType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}exercise_type'],
+      )!,
       prRepCount: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}pr_rep_count'],
@@ -912,6 +989,7 @@ class ExerciseTemplate extends DataClass
   final String name;
   final String normalizedName;
   final String? category;
+  final String exerciseType;
   final int? prRepCount;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -922,6 +1000,7 @@ class ExerciseTemplate extends DataClass
     required this.name,
     required this.normalizedName,
     this.category,
+    required this.exerciseType,
     this.prRepCount,
     required this.createdAt,
     required this.updatedAt,
@@ -937,6 +1016,7 @@ class ExerciseTemplate extends DataClass
     if (!nullToAbsent || category != null) {
       map['category'] = Variable<String>(category);
     }
+    map['exercise_type'] = Variable<String>(exerciseType);
     if (!nullToAbsent || prRepCount != null) {
       map['pr_rep_count'] = Variable<int>(prRepCount);
     }
@@ -957,6 +1037,7 @@ class ExerciseTemplate extends DataClass
       category: category == null && nullToAbsent
           ? const Value.absent()
           : Value(category),
+      exerciseType: Value(exerciseType),
       prRepCount: prRepCount == null && nullToAbsent
           ? const Value.absent()
           : Value(prRepCount),
@@ -979,6 +1060,7 @@ class ExerciseTemplate extends DataClass
       name: serializer.fromJson<String>(json['name']),
       normalizedName: serializer.fromJson<String>(json['normalizedName']),
       category: serializer.fromJson<String?>(json['category']),
+      exerciseType: serializer.fromJson<String>(json['exerciseType']),
       prRepCount: serializer.fromJson<int?>(json['prRepCount']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -994,6 +1076,7 @@ class ExerciseTemplate extends DataClass
       'name': serializer.toJson<String>(name),
       'normalizedName': serializer.toJson<String>(normalizedName),
       'category': serializer.toJson<String?>(category),
+      'exerciseType': serializer.toJson<String>(exerciseType),
       'prRepCount': serializer.toJson<int?>(prRepCount),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -1007,6 +1090,7 @@ class ExerciseTemplate extends DataClass
     String? name,
     String? normalizedName,
     Value<String?> category = const Value.absent(),
+    String? exerciseType,
     Value<int?> prRepCount = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -1017,6 +1101,7 @@ class ExerciseTemplate extends DataClass
     name: name ?? this.name,
     normalizedName: normalizedName ?? this.normalizedName,
     category: category.present ? category.value : this.category,
+    exerciseType: exerciseType ?? this.exerciseType,
     prRepCount: prRepCount.present ? prRepCount.value : this.prRepCount,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -1031,6 +1116,9 @@ class ExerciseTemplate extends DataClass
           ? data.normalizedName.value
           : this.normalizedName,
       category: data.category.present ? data.category.value : this.category,
+      exerciseType: data.exerciseType.present
+          ? data.exerciseType.value
+          : this.exerciseType,
       prRepCount: data.prRepCount.present
           ? data.prRepCount.value
           : this.prRepCount,
@@ -1048,6 +1136,7 @@ class ExerciseTemplate extends DataClass
           ..write('name: $name, ')
           ..write('normalizedName: $normalizedName, ')
           ..write('category: $category, ')
+          ..write('exerciseType: $exerciseType, ')
           ..write('prRepCount: $prRepCount, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -1063,6 +1152,7 @@ class ExerciseTemplate extends DataClass
     name,
     normalizedName,
     category,
+    exerciseType,
     prRepCount,
     createdAt,
     updatedAt,
@@ -1077,6 +1167,7 @@ class ExerciseTemplate extends DataClass
           other.name == this.name &&
           other.normalizedName == this.normalizedName &&
           other.category == this.category &&
+          other.exerciseType == this.exerciseType &&
           other.prRepCount == this.prRepCount &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -1089,6 +1180,7 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
   final Value<String> name;
   final Value<String> normalizedName;
   final Value<String?> category;
+  final Value<String> exerciseType;
   final Value<int?> prRepCount;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -1100,6 +1192,7 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
     this.name = const Value.absent(),
     this.normalizedName = const Value.absent(),
     this.category = const Value.absent(),
+    this.exerciseType = const Value.absent(),
     this.prRepCount = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -1112,6 +1205,7 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
     required String name,
     required String normalizedName,
     this.category = const Value.absent(),
+    this.exerciseType = const Value.absent(),
     this.prRepCount = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
@@ -1128,6 +1222,7 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
     Expression<String>? name,
     Expression<String>? normalizedName,
     Expression<String>? category,
+    Expression<String>? exerciseType,
     Expression<int>? prRepCount,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -1140,6 +1235,7 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
       if (name != null) 'name': name,
       if (normalizedName != null) 'normalized_name': normalizedName,
       if (category != null) 'category': category,
+      if (exerciseType != null) 'exercise_type': exerciseType,
       if (prRepCount != null) 'pr_rep_count': prRepCount,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -1154,6 +1250,7 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
     Value<String>? name,
     Value<String>? normalizedName,
     Value<String?>? category,
+    Value<String>? exerciseType,
     Value<int?>? prRepCount,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -1166,6 +1263,7 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
       name: name ?? this.name,
       normalizedName: normalizedName ?? this.normalizedName,
       category: category ?? this.category,
+      exerciseType: exerciseType ?? this.exerciseType,
       prRepCount: prRepCount ?? this.prRepCount,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -1191,6 +1289,9 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
     }
     if (category.present) {
       map['category'] = Variable<String>(category.value);
+    }
+    if (exerciseType.present) {
+      map['exercise_type'] = Variable<String>(exerciseType.value);
     }
     if (prRepCount.present) {
       map['pr_rep_count'] = Variable<int>(prRepCount.value);
@@ -1218,6 +1319,7 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
           ..write('name: $name, ')
           ..write('normalizedName: $normalizedName, ')
           ..write('category: $category, ')
+          ..write('exerciseType: $exerciseType, ')
           ..write('prRepCount: $prRepCount, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -3728,6 +3830,7 @@ typedef $$WorkoutsTableCreateCompanionBuilder =
       Value<String> status,
       Value<String> visibility,
       Value<bool> showDetails,
+      Value<double?> bodyweight,
       Value<int> schemaVersion,
       Value<int> rowid,
     });
@@ -3743,6 +3846,7 @@ typedef $$WorkoutsTableUpdateCompanionBuilder =
       Value<String> status,
       Value<String> visibility,
       Value<bool> showDetails,
+      Value<double?> bodyweight,
       Value<int> schemaVersion,
       Value<int> rowid,
     });
@@ -3826,6 +3930,11 @@ class $$WorkoutsTableFilterComposer
 
   ColumnFilters<bool> get showDetails => $composableBuilder(
     column: $table.showDetails,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get bodyweight => $composableBuilder(
+    column: $table.bodyweight,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3919,6 +4028,11 @@ class $$WorkoutsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get bodyweight => $composableBuilder(
+    column: $table.bodyweight,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get schemaVersion => $composableBuilder(
     column: $table.schemaVersion,
     builder: (column) => ColumnOrderings(column),
@@ -3965,6 +4079,11 @@ class $$WorkoutsTableAnnotationComposer
 
   GeneratedColumn<bool> get showDetails => $composableBuilder(
     column: $table.showDetails,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get bodyweight => $composableBuilder(
+    column: $table.bodyweight,
     builder: (column) => column,
   );
 
@@ -4037,6 +4156,7 @@ class $$WorkoutsTableTableManager
                 Value<String> status = const Value.absent(),
                 Value<String> visibility = const Value.absent(),
                 Value<bool> showDetails = const Value.absent(),
+                Value<double?> bodyweight = const Value.absent(),
                 Value<int> schemaVersion = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorkoutsCompanion(
@@ -4050,6 +4170,7 @@ class $$WorkoutsTableTableManager
                 status: status,
                 visibility: visibility,
                 showDetails: showDetails,
+                bodyweight: bodyweight,
                 schemaVersion: schemaVersion,
                 rowid: rowid,
               ),
@@ -4065,6 +4186,7 @@ class $$WorkoutsTableTableManager
                 Value<String> status = const Value.absent(),
                 Value<String> visibility = const Value.absent(),
                 Value<bool> showDetails = const Value.absent(),
+                Value<double?> bodyweight = const Value.absent(),
                 Value<int> schemaVersion = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorkoutsCompanion.insert(
@@ -4078,6 +4200,7 @@ class $$WorkoutsTableTableManager
                 status: status,
                 visibility: visibility,
                 showDetails: showDetails,
+                bodyweight: bodyweight,
                 schemaVersion: schemaVersion,
                 rowid: rowid,
               ),
@@ -4144,6 +4267,7 @@ typedef $$ExerciseTemplatesTableCreateCompanionBuilder =
       required String name,
       required String normalizedName,
       Value<String?> category,
+      Value<String> exerciseType,
       Value<int?> prRepCount,
       required DateTime createdAt,
       required DateTime updatedAt,
@@ -4157,6 +4281,7 @@ typedef $$ExerciseTemplatesTableUpdateCompanionBuilder =
       Value<String> name,
       Value<String> normalizedName,
       Value<String?> category,
+      Value<String> exerciseType,
       Value<int?> prRepCount,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -4265,6 +4390,11 @@ class $$ExerciseTemplatesTableFilterComposer
 
   ColumnFilters<String> get category => $composableBuilder(
     column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get exerciseType => $composableBuilder(
+    column: $table.exerciseType,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4398,6 +4528,11 @@ class $$ExerciseTemplatesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get exerciseType => $composableBuilder(
+    column: $table.exerciseType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get prRepCount => $composableBuilder(
     column: $table.prRepCount,
     builder: (column) => ColumnOrderings(column),
@@ -4444,6 +4579,11 @@ class $$ExerciseTemplatesTableAnnotationComposer
 
   GeneratedColumn<String> get category =>
       $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<String> get exerciseType => $composableBuilder(
+    column: $table.exerciseType,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<int> get prRepCount => $composableBuilder(
     column: $table.prRepCount,
@@ -4577,6 +4717,7 @@ class $$ExerciseTemplatesTableTableManager
                 Value<String> name = const Value.absent(),
                 Value<String> normalizedName = const Value.absent(),
                 Value<String?> category = const Value.absent(),
+                Value<String> exerciseType = const Value.absent(),
                 Value<int?> prRepCount = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -4588,6 +4729,7 @@ class $$ExerciseTemplatesTableTableManager
                 name: name,
                 normalizedName: normalizedName,
                 category: category,
+                exerciseType: exerciseType,
                 prRepCount: prRepCount,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -4601,6 +4743,7 @@ class $$ExerciseTemplatesTableTableManager
                 required String name,
                 required String normalizedName,
                 Value<String?> category = const Value.absent(),
+                Value<String> exerciseType = const Value.absent(),
                 Value<int?> prRepCount = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
@@ -4612,6 +4755,7 @@ class $$ExerciseTemplatesTableTableManager
                 name: name,
                 normalizedName: normalizedName,
                 category: category,
+                exerciseType: exerciseType,
                 prRepCount: prRepCount,
                 createdAt: createdAt,
                 updatedAt: updatedAt,

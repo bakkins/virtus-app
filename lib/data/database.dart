@@ -20,6 +20,7 @@ class Workouts extends Table {
   TextColumn get status => text().withDefault(const Constant('draft'))();
   TextColumn get visibility => text().withDefault(const Constant('private'))();
   BoolColumn get showDetails => boolean().withDefault(const Constant(true))();
+  RealColumn get bodyweight => real().nullable()();
   IntColumn get schemaVersion => integer().withDefault(const Constant(1))();
 
   @override
@@ -37,6 +38,8 @@ class ExerciseTemplates extends Table {
   TextColumn get name => text()();
   TextColumn get normalizedName => text()();
   TextColumn get category => text().nullable()();
+  TextColumn get exerciseType =>
+      text().withDefault(const Constant('weighted'))();
   IntColumn get prRepCount => integer().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
@@ -152,7 +155,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _open());
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -221,6 +224,10 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 8) {
         await m.addColumn(routines, routines.visibility);
+      }
+      if (from < 9) {
+        await m.addColumn(workouts, workouts.bodyweight);
+        await m.addColumn(exerciseTemplates, exerciseTemplates.exerciseType);
       }
     },
   );

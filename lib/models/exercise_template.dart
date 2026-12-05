@@ -1,3 +1,5 @@
+import 'package:virtus_app/models/exercise_type.dart';
+
 /// A saved exercise, including its sync timestamps and tombstone.
 class ExerciseTemplate {
   const ExerciseTemplate({
@@ -5,6 +7,7 @@ class ExerciseTemplate {
     required this.name,
     required this.normalizedName,
     this.category,
+    this.exerciseType = ExerciseType.weighted,
     this.prRepCount,
     required this.createdAt,
     required this.updatedAt,
@@ -15,6 +18,7 @@ class ExerciseTemplate {
   final String name;
   final String normalizedName;
   final String? category;
+  final ExerciseType exerciseType;
   final int? prRepCount;
   final DateTime createdAt;
   final DateTime updatedAt;

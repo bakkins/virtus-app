@@ -218,6 +218,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(createButton);
     await tester.pumpAndSettle();
+    expect(find.text('Create exercise'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('custom-exercise-save')));
+    await tester.pumpAndSettle();
 
     expect(
       find.descendant(
@@ -244,6 +247,9 @@ void main() {
     await tester.ensureVisible(createButton);
     await tester.pumpAndSettle();
     await tester.tap(createButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Create exercise'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('custom-exercise-save')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('add-exercise-button')));
