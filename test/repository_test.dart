@@ -173,10 +173,6 @@ void main() {
     final history = await stats.exerciseHistory(saved.single.id);
     expect(history, hasLength(2));
     expect(history.first.volume, 60 * 8);
-
-    final weekly = await stats.weeklyVolume();
-    expect(weekly, hasLength(1));
-    expect(weekly.single.volume, 60 * 8 + 60 * 7);
   });
 
   test(
@@ -269,28 +265,6 @@ void main() {
     await repository.saveWorkout(workout);
 
     expect(await stats.workoutsThisWeek(), 1);
-    expect(await stats.volumeThisWeek(), 60 * 8);
-  });
-
-  test('weekly activity fills empty weeks for charts', () async {
-    final workout = sampleWorkout()..date = DateTime.now();
-    await repository.saveWorkout(workout);
-
-    final activity = await stats.weeklyActivity(weeks: 4);
-    final now = DateTime.now();
-    final monday = now.subtract(Duration(days: now.weekday - 1));
-
-    expect(activity, hasLength(4));
-    expect(
-      activity.last.weekStart,
-      DateTime(monday.year, monday.month, monday.day),
-    );
-    expect(activity.last.workouts, 1);
-    expect(activity.last.volume, 60 * 8 + 60 * 7);
-    expect(
-      activity.take(3).every((week) => week.workouts == 0 && week.volume == 0),
-      isTrue,
-    );
   });
 
   test('statistics overview tracks strength volume and progression', () async {

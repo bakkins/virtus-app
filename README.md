@@ -107,3 +107,18 @@ The bell in the top bar shows how many unread social notifications you have.
 - Notifications are stored per recipient and protected by RLS, so only the recipient can read them.
 - Self-actions do not create notifications. Repeated like/unlike toggles are deduplicated within five minutes.
 - Accepting a friend request clears the original request notification automatically.
+
+### Statistics and progression
+
+The Statistics tab focuses on progression health rather than raw weekly volume.
+
+- **Strength** is the best RIR-adjusted set in a session: Weight × (1 + (Reps + min(RIR, 5)) / 30). Higher is better across weight and rep changes.
+- **Volume / effort** sums all working sets, weighted by proximity to failure: Weight × Reps × max(0.5, 1 - RIR × 0.05). Easier sets contribute less.
+- **Status** compares the latest session with the previous session for the same exercise. A ±1.5% strength buffer avoids false alerts, while average RIR and average reps per set detect improvement or decline when strength is close.
+- Statuses are **Progressing**, **Holding**, **Falling**, and **New**.
+- RIR is required for every logged set. 0 means 0 reps in reserve.
+- Bodyweight exercises use Bodyweight + Added Weight. Assisted exercises use Bodyweight - Assistance. The bodyweight value is snapshotted onto each completed workout so later bodyweight changes do not rewrite historical statistics.
+- The Statistics overview shows weekly goals, workouts and working sets this week, overall status counts, Regression Watch, and muscle group cards.
+- Tap a muscle group to see its exercises sorted Progressing, Holding, Falling, then New.
+- Tap an exercise to open its progression chart. Timeframes include 1M, 3M, 6M, 1Y, 2Y, and ALL, with Strength, Volume, and Both views.
+

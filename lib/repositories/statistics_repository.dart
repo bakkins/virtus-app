@@ -64,25 +64,6 @@ class LastSession {
   final List<SetHint> sets;
 }
 
-class WeeklyVolume {
-  const WeeklyVolume({required this.weekStart, required this.volume});
-
-  final DateTime weekStart;
-  final double volume;
-}
-
-class WeeklyActivity {
-  const WeeklyActivity({
-    required this.weekStart,
-    required this.workouts,
-    required this.volume,
-  });
-
-  final DateTime weekStart;
-  final int workouts;
-  final double volume;
-}
-
 class ManualPr {
   const ManualPr({
     required this.id,
@@ -132,8 +113,6 @@ abstract class StatisticsRepository {
   Future<void> deleteTemplate(String id);
   Future<List<SetProgress>> exerciseHistory(String templateId);
   Future<LastSession?> lastSessionForExercise(String templateId);
-  Future<List<WeeklyVolume>> weeklyVolume({int weeks = 12});
-  Future<List<WeeklyActivity>> weeklyActivity({int weeks = 12});
   Future<StatisticsOverview> statisticsOverview();
   Future<List<PersonalRecord>> personalRecords();
   Future<int> exercisePrRepCount(String templateId);
@@ -146,7 +125,6 @@ abstract class StatisticsRepository {
   });
   Future<void> deleteManualPr(String id);
   Future<int> workoutsThisWeek();
-  Future<double> volumeThisWeek();
 
   /// Loads every template for the current account, including tombstones.
   Future<List<ExerciseTemplate>> loadTemplatesForSync();
@@ -322,101 +300,6 @@ class DriftStatisticsRepository implements StatisticsRepository {
       workoutName: latestWorkout.name,
       sets: latest,
     );
-  }
-
-  @override
-  Future<List<WeeklyVolume>> weeklyVolume({int weeks = 12}) async {
-    final query =
-        _db.select(_db.workoutSets).join([
-          innerJoin(
-            _db.exercises,
-            _db.exercises.id.equalsExp(_db.workoutSets.exerciseId),
-          ),
-          innerJoin(
-            _db.workouts,
-            _db.workouts.id.equalsExp(_db.exercises.workoutId),
-          ),
-        ])..where(
-          _db.workouts.ownerId.equals(_owner) &
-              _db.workouts.deletedAt.isNull() &
-              _db.workouts.status.equals('completed'),
-        );
-
-    final rows = await query.get();
-    final totals = <DateTime, double>{};
-
-    for (final row in rows) {
-      final set = row.readTable(_db.workoutSets);
-      final workout = row.readTable(_db.workouts);
-      final weekStart = _startOfWeek(workout.date);
-      totals[weekStart] = (totals[weekStart] ?? 0) + set.weight * set.reps;
-    }
-
-    final cutoff = _startOfWeek(
-      DateTime.now(),
-    ).subtract(Duration(days: 7 * (weeks - 1)));
-
-    return totals.entries
-        .where((entry) => !entry.key.isBefore(cutoff))
-        .map((entry) => WeeklyVolume(weekStart: entry.key, volume: entry.value))
-        .toList()
-      ..sort((a, b) => b.weekStart.compareTo(a.weekStart));
-  }
-
-  @override
-  Future<List<WeeklyActivity>> weeklyActivity({int weeks = 12}) async {
-    final count = weeks < 1 ? 1 : weeks;
-    final currentWeek = _startOfWeek(DateTime.now());
-    final cutoff = currentWeek.subtract(Duration(days: 7 * (count - 1)));
-
-    final workoutRows =
-        await (_db.select(_db.workouts)..where(
-              (w) =>
-                  w.ownerId.equals(_owner) &
-                  w.status.equals('completed') &
-                  w.deletedAt.isNull() &
-                  w.date.isBiggerOrEqualValue(cutoff),
-            ))
-            .get();
-    final workoutCounts = <DateTime, int>{};
-    for (final row in workoutRows) {
-      final week = _startOfWeek(row.date);
-      workoutCounts[week] = (workoutCounts[week] ?? 0) + 1;
-    }
-
-    final query =
-        _db.select(_db.workoutSets).join([
-          innerJoin(
-            _db.exercises,
-            _db.exercises.id.equalsExp(_db.workoutSets.exerciseId),
-          ),
-          innerJoin(
-            _db.workouts,
-            _db.workouts.id.equalsExp(_db.exercises.workoutId),
-          ),
-        ])..where(
-          _db.workouts.ownerId.equals(_owner) &
-              _db.workouts.status.equals('completed') &
-              _db.workouts.deletedAt.isNull() &
-              _db.workouts.date.isBiggerOrEqualValue(cutoff),
-        );
-    final rows = await query.get();
-    final volumes = <DateTime, double>{};
-    for (final row in rows) {
-      final set = row.readTable(_db.workoutSets);
-      final workout = row.readTable(_db.workouts);
-      final week = _startOfWeek(workout.date);
-      volumes[week] = (volumes[week] ?? 0) + set.weight * set.reps;
-    }
-
-    return List.generate(count, (index) {
-      final week = cutoff.add(Duration(days: 7 * index));
-      return WeeklyActivity(
-        weekStart: week,
-        workouts: workoutCounts[week] ?? 0,
-        volume: volumes[week] ?? 0,
-      );
-    });
   }
 
   @override
@@ -940,33 +823,6 @@ class DriftStatisticsRepository implements StatisticsRepository {
             ))
             .get();
     return rows.length;
-  }
-
-  @override
-  Future<double> volumeThisWeek() async {
-    final start = _startOfWeek(DateTime.now());
-    final query =
-        _db.select(_db.workoutSets).join([
-          innerJoin(
-            _db.exercises,
-            _db.exercises.id.equalsExp(_db.workoutSets.exerciseId),
-          ),
-          innerJoin(
-            _db.workouts,
-            _db.workouts.id.equalsExp(_db.exercises.workoutId),
-          ),
-        ])..where(
-          _db.workouts.ownerId.equals(_owner) &
-              _db.workouts.status.equals('completed') &
-              _db.workouts.deletedAt.isNull() &
-              _db.workouts.date.isBiggerOrEqualValue(start),
-        );
-
-    final rows = await query.get();
-    return rows.fold<double>(0, (total, row) {
-      final set = row.readTable(_db.workoutSets);
-      return total + set.weight * set.reps;
-    });
   }
 
   DateTime _startOfWeek(DateTime date) {
