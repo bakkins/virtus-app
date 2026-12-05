@@ -87,6 +87,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _unreadNotifications = 0;
   UserProfile _profile = UserProfile.empty;
   StreamSubscription<void>? _notificationSubscription;
+  Timer? _syncDebounce;
 
   late final WorkoutController _controller = WorkoutController(
     workout: widget.initialWorkout,
@@ -133,6 +134,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _notificationSubscription?.cancel();
+    _syncDebounce?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -165,7 +167,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     setState(() => _profile = profile);
   }
 
-  Future<void> _syncInBackground() async {
+  void _syncInBackground() {
+    _syncDebounce?.cancel();
+    _syncDebounce = Timer(const Duration(milliseconds: 700), _performSync);
+  }
+
+  Future<void> _performSync() async {
     final repository = widget.syncRepository;
     if (!repository.isAvailable) return;
     try {

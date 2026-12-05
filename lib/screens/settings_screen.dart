@@ -202,6 +202,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     await service.deleteCurrentOwnerData();
     if (!mounted) return;
+    _workoutsController.text = WeeklyGoals.defaultGoals.workouts.toString();
+    _bodyweightController.clear();
     widget.onLocalDataCleared?.call();
     ScaffoldMessenger.of(
       context,
