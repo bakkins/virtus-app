@@ -30,6 +30,11 @@ import 'package:virtus_app/state/workout_controller.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
 import 'package:virtus_app/widgets/app_app_bar.dart';
 import 'package:virtus_app/widgets/goals_dashboard.dart';
+import 'package:virtus_app/widgets/home/bodyweight_dialog.dart';
+import 'package:virtus_app/widgets/home/finish_workout_dialog.dart';
+import 'package:virtus_app/widgets/home/profile_setup_banner.dart';
+import 'package:virtus_app/widgets/home/routine_name_dialog.dart';
+import 'package:virtus_app/widgets/home/workout_name_dialog.dart';
 import 'package:virtus_app/widgets/today_plan_card.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -275,7 +280,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => _FinishWorkoutDialog(
+      builder: (context) => FinishWorkoutDialog(
         exerciseCount: _controller.exercises
             .where((exercise) => exercise.sets.any((set) => set.reps > 0))
             .length,
@@ -301,7 +306,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _renameWorkout() async {
     final name = await showDialog<String>(
       context: context,
-      builder: (_) => _WorkoutNameDialog(initialName: _controller.workout.name),
+      builder: (_) => WorkoutNameDialog(initialName: _controller.workout.name),
     );
     if (name == null || !mounted) return;
     _controller.renameWorkout(name);
@@ -347,7 +352,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (!mounted) return false;
     final value = await showDialog<double>(
       context: context,
-      builder: (_) => _BodyweightDialog(initialValue: last),
+      builder: (_) => BodyweightDialog(initialValue: last),
     );
     if (value == null) {
       if (mounted) {
@@ -459,7 +464,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _saveAsRoutine() async {
     final name = await showDialog<String>(
       context: context,
-      builder: (context) => const _RoutineNameDialog(),
+      builder: (context) => const RoutineNameDialog(),
     );
 
     if (name == null || name.isEmpty) return;
@@ -577,7 +582,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       widget.authRepository.currentUser != null &&
                       _profile.username == null &&
                       _profile.displayName.trim().isNotEmpty)
-                    _ProfileSetupBanner(onTap: _openProfile),
+                    ProfileSetupBanner(onTap: _openProfile),
                   TodayPlanCard(
                     exercises: _controller.exercises,
                     date: _controller.workout.date,
@@ -677,245 +682,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         );
       },
-    );
-  }
-}
-
-class _ProfileSetupBanner extends StatelessWidget {
-  const _ProfileSetupBanner({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: Material(
-        color: Theme.of(context).colorScheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          key: const Key('profile-setup-banner'),
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                const Icon(Icons.person_outline),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    'Choose a username so friends can find and add you.',
-                  ),
-                ),
-                TextButton(onPressed: onTap, child: const Text('Set up')),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _WorkoutNameDialog extends StatefulWidget {
-  const _WorkoutNameDialog({required this.initialName});
-
-  final String initialName;
-
-  @override
-  State<_WorkoutNameDialog> createState() => _WorkoutNameDialogState();
-}
-
-class _WorkoutNameDialogState extends State<_WorkoutNameDialog> {
-  late final TextEditingController _controller = TextEditingController(
-    text: widget.initialName,
-  );
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Workout name'),
-      content: TextField(
-        key: const Key('workout-name-field'),
-        controller: _controller,
-        autofocus: true,
-        decoration: const InputDecoration(
-          labelText: 'Name',
-          border: OutlineInputBorder(),
-        ),
-        onSubmitted: (value) => Navigator.of(context).pop(value),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          key: const Key('workout-name-save'),
-          onPressed: () => Navigator.of(context).pop(_controller.text),
-          child: const Text('Save'),
-        ),
-      ],
-    );
-  }
-}
-
-class _FinishWorkoutDialog extends StatelessWidget {
-  const _FinishWorkoutDialog({
-    required this.exerciseCount,
-    required this.setCount,
-  });
-
-  final int exerciseCount;
-  final int setCount;
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Finish workout?'),
-      content: Text(
-        '$exerciseCount ${exerciseCount == 1 ? 'exercise' : 'exercises'} · '
-        '$setCount ${setCount == 1 ? 'set' : 'sets'}\n\n'
-        'This saves the workout to history and starts a new draft.',
-      ),
-      actions: [
-        TextButton(
-          key: const Key('finish-workout-cancel'),
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Keep editing'),
-        ),
-        FilledButton(
-          key: const Key('finish-workout-confirm'),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Finish'),
-        ),
-      ],
-    );
-  }
-}
-
-class _RoutineNameDialog extends StatefulWidget {
-  const _RoutineNameDialog();
-
-  @override
-  State<_RoutineNameDialog> createState() => _RoutineNameDialogState();
-}
-
-class _RoutineNameDialogState extends State<_RoutineNameDialog> {
-  final TextEditingController _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Save as routine'),
-      content: TextField(
-        key: const Key('routine-name-field'),
-        controller: _controller,
-        autofocus: true,
-        decoration: const InputDecoration(labelText: 'Routine name'),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          key: const Key('save-as-routine-confirm'),
-          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
-          child: const Text('Save'),
-        ),
-      ],
-    );
-  }
-}
-
-class _BodyweightDialog extends StatefulWidget {
-  const _BodyweightDialog({this.initialValue});
-
-  final double? initialValue;
-
-  @override
-  State<_BodyweightDialog> createState() => _BodyweightDialogState();
-}
-
-class _BodyweightDialogState extends State<_BodyweightDialog> {
-  late final TextEditingController _controller = TextEditingController(
-    text: widget.initialValue == null
-        ? ''
-        : widget.initialValue!.toStringAsFixed(1),
-  );
-  String? _error;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    final value = double.tryParse(_controller.text.trim());
-    if (value == null || value <= 0) {
-      setState(() => _error = 'Enter a bodyweight greater than zero');
-      return;
-    }
-    Navigator.of(context).pop(value);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Bodyweight'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'This workout includes bodyweight or assisted exercises. '
-            'Your bodyweight is saved with the workout so historical stats '
-            'stay accurate.',
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            key: const Key('bodyweight-field'),
-            controller: _controller,
-            autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              labelText: 'Bodyweight (kg)',
-              errorText: _error,
-              border: const OutlineInputBorder(),
-            ),
-            onChanged: (_) {
-              if (_error != null) setState(() => _error = null);
-            },
-            onSubmitted: (_) => _save(),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          key: const Key('bodyweight-save'),
-          onPressed: _save,
-          child: const Text('Save'),
-        ),
-      ],
     );
   }
 }

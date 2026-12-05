@@ -22,6 +22,10 @@ import 'package:virtus_app/screens/privacy_screen.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
 import 'package:virtus_app/widgets/account_section.dart';
 import 'package:virtus_app/widgets/common/section_title.dart';
+import 'package:virtus_app/widgets/settings/settings_app_section.dart';
+import 'package:virtus_app/widgets/settings/settings_appearance_section.dart';
+import 'package:virtus_app/widgets/settings/settings_data_section.dart';
+import 'package:virtus_app/widgets/settings/settings_social_section.dart';
 import 'package:virtus_app/widgets/sync_section.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -260,17 +264,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  String _themeModeLabel(ThemeMode mode) => switch (mode) {
-    ThemeMode.system => 'System',
-    ThemeMode.light => 'Light',
-    ThemeMode.dark => 'Dark',
-  };
-
-  IconData _themeModeIcon(ThemeMode mode) => switch (mode) {
-    ThemeMode.system => Icons.brightness_auto,
-    ThemeMode.light => Icons.light_mode,
-    ThemeMode.dark => Icons.dark_mode,
-  };
+  void _openPrivacy() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const PrivacyScreen()));
+  }
 
   Future<void> _openFriends() async {
     await Navigator.of(context).push(
@@ -343,49 +341,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onPressed: _saveBodyweight,
         ),
         SizedBox(height: tokens.spacing.lg),
-        const SectionTitle('Appearance', style: SectionTitleStyle.compact),
-        SizedBox(height: tokens.spacing.sm),
-        RadioGroup<ThemeMode>(
-          key: const Key('theme-mode-selector'),
-          groupValue: widget.themeMode,
-          onChanged: (mode) {
-            if (mode != null) widget.onThemeModeChanged(mode);
-          },
-          child: Column(
-            children: [
-              for (final mode in ThemeMode.values)
-                RadioListTile<ThemeMode>(
-                  key: Key('theme-mode-${mode.name}'),
-                  value: mode,
-                  title: Text(_themeModeLabel(mode)),
-                  secondary: Icon(_themeModeIcon(mode)),
-                ),
-            ],
-          ),
+        SettingsAppearanceSection(
+          themeMode: widget.themeMode,
+          onThemeModeChanged: widget.onThemeModeChanged,
         ),
         SizedBox(height: tokens.spacing.lg),
-        const SectionTitle('App', style: SectionTitleStyle.compact),
-        SizedBox(height: tokens.spacing.sm),
-        const ListTile(
-          leading: Icon(Icons.storage),
-          title: Text('Storage'),
-          subtitle: Text('Local SQLite database'),
-        ),
-        const ListTile(
-          leading: Icon(Icons.info_outline),
-          title: Text('Version'),
-          subtitle: Text('0.1.0'),
-        ),
-        ListTile(
-          key: const Key('settings-privacy-button'),
-          leading: const Icon(Icons.privacy_tip_outlined),
-          title: const Text('Privacy'),
-          subtitle: const Text('What is stored and what you share'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(
-            context,
-          ).push(MaterialPageRoute(builder: (_) => const PrivacyScreen())),
-        ),
+        SettingsAppSection(onPrivacy: _openPrivacy),
         SizedBox(height: tokens.spacing.lg),
         const SectionTitle('Account', style: SectionTitleStyle.compact),
         SizedBox(height: tokens.spacing.sm),
@@ -399,64 +360,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
           syncRepository: widget.syncRepository,
         ),
         SizedBox(height: tokens.spacing.lg),
-        const SectionTitle('Social', style: SectionTitleStyle.compact),
-        SizedBox(height: tokens.spacing.sm),
-        ListTile(
-          key: const Key('settings-activity-button'),
-          leading: const Icon(Icons.dynamic_feed_outlined),
-          title: const Text('Activity'),
-          subtitle: const Text('Recent workouts and PRs from friends'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: _openActivity,
-        ),
-        ListTile(
-          key: const Key('settings-friends-button'),
-          leading: const Icon(Icons.people_outline),
-          title: const Text('Friends'),
-          subtitle: const Text('Search, request and manage friends'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: _openFriends,
+        SettingsSocialSection(
+          onActivity: _openActivity,
+          onFriends: _openFriends,
         ),
         SizedBox(height: tokens.spacing.lg),
-        const SectionTitle('Data & privacy', style: SectionTitleStyle.compact),
-        SizedBox(height: tokens.spacing.sm),
-        if (_canExport)
-          ListTile(
-            key: const Key('settings-export-button'),
-            leading: _exporting
-                ? const SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.download_outlined),
-            title: const Text('Export my data'),
-            subtitle: const Text('Download workouts, routines and records'),
-            onTap: _exporting ? null : _exportData,
-          ),
-        if (widget.localDataService != null)
-          ListTile(
-            key: const Key('settings-delete-local-button'),
-            leading: const Icon(Icons.delete_outline),
-            title: const Text('Delete local data'),
-            subtitle: const Text('Remove this account from this device'),
-            onTap: _deleteLocalData,
-          ),
-        if (widget.authRepository.isConfigured &&
-            widget.authRepository.currentUser != null)
-          ListTile(
-            key: const Key('settings-delete-account-button'),
-            leading: Icon(
-              Icons.person_remove_outlined,
-              color: Theme.of(context).colorScheme.error,
-            ),
-            title: Text(
-              'Delete account',
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-            subtitle: const Text('Permanently delete cloud and local data'),
-            onTap: _deleteAccount,
-          ),
+        SettingsDataSection(
+          canExport: _canExport,
+          exporting: _exporting,
+          onExport: _exportData,
+          onDeleteLocal: _deleteLocalData,
+          onDeleteAccount: _deleteAccount,
+          showDeleteAccount:
+              widget.authRepository.isConfigured &&
+              widget.authRepository.currentUser != null,
+        ),
       ],
     );
   }
