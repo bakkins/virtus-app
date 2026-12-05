@@ -460,68 +460,22 @@ void main() {
 
     await openSection(tester, 'statistics');
 
-    expect(find.text('Workouts per week'), findsOneWidget);
-    expect(find.text('Volume per week (kg)'), findsOneWidget);
-    expect(
-      tester
-          .widget<Text>(find.byKey(const Key('activity-workouts-value-11')))
-          .data,
-      '1',
-    );
-    expect(
-      tester
-          .widget<Text>(find.byKey(const Key('activity-volume-value-11')))
-          .data,
-      '250',
-    );
+    expect(find.text('This week'), findsOneWidget);
+    expect(find.text('Working sets'), findsOneWidget);
+    expect(find.text('Progression health'), findsOneWidget);
+    expect(find.text('1 New'), findsOneWidget);
+    expect(find.text('Muscle groups'), findsOneWidget);
+    expect(find.byKey(const Key('muscle-group-Back')), findsOneWidget);
 
-    await tester.drag(find.byType(ListView), const Offset(0, -450));
+    final backGroup = find.byKey(const Key('muscle-group-Back'));
+    await tester.ensureVisible(backGroup);
+    await tester.pumpAndSettle();
+    await tester.tap(backGroup);
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('personal-record-1')), findsNothing);
     expect(find.text('Pull-Up'), findsWidgets);
-    expect(find.byKey(const Key('pr-best-weight-0')), findsOneWidget);
-    expect(find.byKey(const Key('pr-best-e1rm-0')), findsOneWidget);
-    expect(find.byKey(const Key('pr-best-volume-0')), findsOneWidget);
-    expect(find.byKey(const Key('pr-best-reps-0')), findsOneWidget);
-    expect(find.textContaining('58.3 kg'), findsWidgets);
-
-    final logPr = find.byKey(const Key('log-pr-button-0'));
-    await tester.ensureVisible(logPr);
-    await tester.pumpAndSettle();
-    await tester.tap(logPr, warnIfMissed: false);
-    await tester.pumpAndSettle();
-    if (find.byKey(const Key('manual-pr-reps-5')).evaluate().isEmpty) {
-      await tester.drag(find.byType(ListView), const Offset(0, -120));
-      await tester.pumpAndSettle();
-      await tester.tap(logPr);
-      await tester.pumpAndSettle();
-    }
-    await tester.tap(find.byKey(const Key('manual-pr-reps-5')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('manual-pr-weight-field')),
-      '120',
-    );
-    await tester.tap(find.byKey(const Key('manual-pr-save')));
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const Key('pr-manual-0')), findsOneWidget);
-    expect(find.textContaining('Manual 5RM: 120 kg'), findsOneWidget);
-
-    final deletePr = find.byKey(const Key('delete-pr-button-0'));
-    await tester.ensureVisible(deletePr);
-    await tester.pumpAndSettle();
-    await tester.tap(deletePr);
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('Manual 5RM: 120 kg'), findsNothing);
-
-    await tester.drag(find.byType(ListView), const Offset(0, -500));
-    await tester.pumpAndSettle();
-
-    expect(find.text('50 kg × 5 @ RIR 0'), findsOneWidget);
-    expect(find.textContaining("Today's workout"), findsOneWidget);
+    expect(find.text('New'), findsWidgets);
+    expect(find.textContaining('1 sessions'), findsOneWidget);
   });
 
   testWidgets('last-time hints prefill an exercise', (tester) async {
