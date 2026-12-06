@@ -3,18 +3,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:virtus_app/data/local_data_service.dart';
+import 'package:virtus_app/app/app_services.dart';
 import 'package:virtus_app/models/weekly_goals.dart';
-import 'package:virtus_app/repositories/activity_repository.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
-import 'package:virtus_app/repositories/friends_repository.dart';
-import 'package:virtus_app/repositories/profile_content_repository.dart';
-import 'package:virtus_app/repositories/profile_repository.dart';
-import 'package:virtus_app/repositories/routine_repository.dart';
-import 'package:virtus_app/repositories/settings_repository.dart';
-import 'package:virtus_app/repositories/statistics_repository.dart';
-import 'package:virtus_app/repositories/sync_repository.dart';
-import 'package:virtus_app/repositories/workout_repository.dart';
 import 'package:virtus_app/services/data_export_service.dart';
 import 'package:virtus_app/screens/activity_feed_screen.dart';
 import 'package:virtus_app/screens/friends_screen.dart';
@@ -31,17 +22,7 @@ import 'package:virtus_app/widgets/sync_section.dart';
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
-    required this.repository,
-    required this.authRepository,
-    this.syncRepository = const NoopSyncRepository(),
-    this.friendsRepository = const NoopFriendsRepository(),
-    this.profileContentRepository = const NoopProfileContentRepository(),
-    this.activityRepository = const NoopActivityRepository(),
-    this.routineRepository,
-    this.workoutRepository,
-    this.statisticsRepository,
-    this.profileRepository,
-    this.localDataService,
+    required this.services,
     this.onSignedUp,
     this.onLocalDataCleared,
     required this.onGoalsSaved,
@@ -49,17 +30,7 @@ class SettingsScreen extends StatefulWidget {
     required this.onThemeModeChanged,
   });
 
-  final SettingsRepository repository;
-  final AuthRepository authRepository;
-  final SyncRepository syncRepository;
-  final FriendsRepository friendsRepository;
-  final ProfileContentRepository profileContentRepository;
-  final ActivityRepository activityRepository;
-  final RoutineRepository? routineRepository;
-  final WorkoutRepository? workoutRepository;
-  final StatisticsRepository? statisticsRepository;
-  final ProfileRepository? profileRepository;
-  final LocalDataService? localDataService;
+  final AppServices services;
   final VoidCallback? onSignedUp;
   final VoidCallback? onLocalDataCleared;
   final VoidCallback onGoalsSaved;
@@ -78,13 +49,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void initState() {
     super.initState();
-    widget.repository.loadGoals().then((goals) {
+    widget.services.settingsRepository.loadGoals().then((goals) {
       if (!mounted) return;
       setState(() {
         _workoutsController.text = goals.workouts.toString();
       });
     });
-    widget.repository.loadBodyweight().then((value) {
+    widget.services.settingsRepository.loadBodyweight().then((value) {
       if (!mounted || value == null) return;
       setState(() {
         _bodyweightController.text = value.toStringAsFixed(1);
@@ -107,7 +78,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
       return;
     }
-    await widget.repository.saveBodyweight(value);
+    await widget.services.settingsRepository.saveBodyweight(value);
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
@@ -124,7 +95,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return;
     }
 
-    await widget.repository.saveGoals(WeeklyGoals(workouts: workouts));
+    await widget.services.settingsRepository.saveGoals(
+      WeeklyGoals(workouts: workouts),
+    );
     if (!mounted) return;
 
     widget.onGoalsSaved();
@@ -133,22 +106,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ).showSnackBar(const SnackBar(content: Text('Weekly goals saved')));
   }
 
-  bool get _canExport =>
-      widget.workoutRepository != null &&
-      widget.routineRepository != null &&
-      widget.statisticsRepository != null &&
-      widget.profileRepository != null;
-
   Future<void> _exportData() async {
-    if (!_canExport) return;
     setState(() => _exporting = true);
     try {
       final json = await DataExportService(
-        workouts: widget.workoutRepository!,
-        routines: widget.routineRepository!,
-        statistics: widget.statisticsRepository!,
-        profile: widget.profileRepository!,
-        settings: widget.repository,
+        workouts: widget.services.workoutRepository,
+        routines: widget.services.routineRepository,
+        statistics: widget.services.statisticsRepository,
+        profile: widget.services.profileRepository,
+        settings: widget.services.settingsRepository,
       ).buildJson();
 
       await SharePlus.instance.share(
@@ -178,7 +144,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _deleteLocalData() async {
-    final service = widget.localDataService;
+    final service = widget.services.localDataService;
     if (service == null) return;
 
     final confirmed = await showDialog<bool>(
@@ -218,7 +184,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _deleteAccount() async {
-    final service = widget.localDataService;
+    final service = widget.services.localDataService;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -247,7 +213,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     final owner = service?.ownerId;
     try {
-      await widget.authRepository.deleteAccount();
+      await widget.services.authRepository.deleteAccount();
       if (service != null && owner != null) {
         await service.deleteOwnerData(owner);
       }
@@ -274,9 +240,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => FriendsScreen(
-          repository: widget.friendsRepository,
-          profileContentRepository: widget.profileContentRepository,
-          routineRepository: widget.routineRepository,
+          repository: widget.services.friendsRepository,
+          profileContentRepository: widget.services.profileContentRepository,
+          routineRepository: widget.services.routineRepository,
         ),
       ),
     );
@@ -286,9 +252,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => ActivityFeedScreen(
-          repository: widget.activityRepository,
-          profileContentRepository: widget.profileContentRepository,
-          routineRepository: widget.routineRepository,
+          repository: widget.services.activityRepository,
+          profileContentRepository: widget.services.profileContentRepository,
+          routineRepository: widget.services.routineRepository,
         ),
       ),
     );
@@ -351,13 +317,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SectionTitle('Account', style: SectionTitleStyle.compact),
         SizedBox(height: tokens.spacing.sm),
         AccountSection(
-          repository: widget.authRepository,
+          repository: widget.services.authRepository,
           onSignedUp: widget.onSignedUp,
         ),
         SizedBox(height: tokens.spacing.md),
         SyncSection(
-          authRepository: widget.authRepository,
-          syncRepository: widget.syncRepository,
+          authRepository: widget.services.authRepository,
+          syncRepository: widget.services.syncRepository,
         ),
         SizedBox(height: tokens.spacing.lg),
         SettingsSocialSection(
@@ -366,14 +332,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         SizedBox(height: tokens.spacing.lg),
         SettingsDataSection(
-          canExport: _canExport,
+          canExport: true,
           exporting: _exporting,
           onExport: _exportData,
           onDeleteLocal: _deleteLocalData,
           onDeleteAccount: _deleteAccount,
           showDeleteAccount:
-              widget.authRepository.isConfigured &&
-              widget.authRepository.currentUser != null,
+              widget.services.authRepository.isConfigured &&
+              widget.services.authRepository.currentUser != null,
         ),
       ],
     );

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthUser;
+import 'package:virtus_app/app/app_services.dart';
 import 'package:virtus_app/config/app_config.dart';
 import 'package:virtus_app/data/database.dart' as db;
 import 'package:virtus_app/data/local_account.dart';
@@ -270,6 +271,22 @@ class _MainAppState extends State<MainApp> {
   @override
   Widget build(BuildContext context) {
     final scope = widget.accountScope;
+    final services = AppServices(
+      workoutRepository: widget.repository,
+      statisticsRepository: widget.statisticsRepository,
+      settingsRepository: widget.settingsRepository,
+      routineRepository: widget.routineRepository,
+      authRepository: widget.authRepository,
+      syncRepository: widget.syncRepository,
+      profileRepository: widget.profileRepository,
+      friendsRepository: widget.friendsRepository,
+      profileContentRepository: widget.profileContentRepository,
+      activityRepository: widget.activityRepository,
+      notificationRepository: widget.notificationRepository,
+      imagePicker: widget.imagePicker,
+      localDataService: widget.localDataService,
+    );
+
     return MaterialApp(
       navigatorKey: _navigatorKey,
       theme: AppTheme.light,
@@ -279,25 +296,13 @@ class _MainAppState extends State<MainApp> {
         key: scope == null
             ? null
             : ValueKey('home-${scope.ownerId}-$_scopeRevision'),
-        repository: widget.repository,
-        statisticsRepository: widget.statisticsRepository,
-        settingsRepository: widget.settingsRepository,
-        routineRepository: widget.routineRepository,
-        authRepository: widget.authRepository,
-        syncRepository: widget.syncRepository,
-        profileRepository: widget.profileRepository,
-        friendsRepository: widget.friendsRepository,
-        profileContentRepository: widget.profileContentRepository,
-        activityRepository: widget.activityRepository,
-        notificationRepository: widget.notificationRepository,
-        imagePicker: widget.imagePicker,
+        services: services,
         initialWorkout: _initialWorkout,
         themeMode: _themeMode,
         onThemeModeChanged: _changeThemeMode,
         onSignedUp: _onSignedUp,
         profileRevision: _profileRevision,
         enableOnboarding: widget.enableOnboarding,
-        localDataService: widget.localDataService,
       ),
     );
   }

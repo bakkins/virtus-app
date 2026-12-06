@@ -1,21 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:virtus_app/data/local_data_service.dart';
+import 'package:virtus_app/app/app_services.dart';
 import 'package:virtus_app/models/routine.dart';
 import 'package:virtus_app/models/user_profile.dart';
 import 'package:virtus_app/models/workout.dart';
-import 'package:virtus_app/repositories/activity_repository.dart';
-import 'package:virtus_app/repositories/auth_repository.dart';
-import 'package:virtus_app/repositories/friends_repository.dart';
-import 'package:virtus_app/repositories/notification_repository.dart';
-import 'package:virtus_app/repositories/profile_content_repository.dart';
-import 'package:virtus_app/repositories/profile_repository.dart';
-import 'package:virtus_app/repositories/routine_repository.dart';
-import 'package:virtus_app/repositories/settings_repository.dart';
-import 'package:virtus_app/repositories/statistics_repository.dart';
-import 'package:virtus_app/repositories/sync_repository.dart';
-import 'package:virtus_app/repositories/workout_repository.dart';
 import 'package:virtus_app/screens/history_screen.dart';
 import 'package:virtus_app/screens/notifications_screen.dart';
 import 'package:virtus_app/screens/onboarding_screen.dart';
@@ -25,7 +14,6 @@ import 'package:virtus_app/screens/settings_screen.dart';
 import 'package:virtus_app/screens/sign_in_screen.dart';
 import 'package:virtus_app/screens/statistics_view.dart';
 import 'package:virtus_app/screens/workout_view.dart';
-import 'package:virtus_app/services/image_picker_service.dart';
 import 'package:virtus_app/state/workout_controller.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
 import 'package:virtus_app/widgets/app_app_bar.dart';
@@ -40,46 +28,22 @@ import 'package:virtus_app/widgets/today_plan_card.dart';
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
-    required this.repository,
-    required this.statisticsRepository,
-    required this.settingsRepository,
-    required this.routineRepository,
-    required this.authRepository,
-    this.syncRepository = const NoopSyncRepository(),
-    this.profileRepository = const NoopProfileRepository(),
-    this.friendsRepository = const NoopFriendsRepository(),
-    this.profileContentRepository = const NoopProfileContentRepository(),
-    this.activityRepository = const NoopActivityRepository(),
-    this.notificationRepository = const NoopNotificationRepository(),
-    this.imagePicker = const NoopImagePickerService(),
+    required this.services,
     required this.themeMode,
     required this.onThemeModeChanged,
     this.onSignedUp,
     this.profileRevision = 0,
     this.initialWorkout,
     this.enableOnboarding = false,
-    this.localDataService,
   });
 
-  final WorkoutRepository repository;
-  final StatisticsRepository statisticsRepository;
-  final SettingsRepository settingsRepository;
-  final RoutineRepository routineRepository;
-  final AuthRepository authRepository;
-  final SyncRepository syncRepository;
-  final ProfileRepository profileRepository;
-  final FriendsRepository friendsRepository;
-  final ProfileContentRepository profileContentRepository;
-  final ActivityRepository activityRepository;
-  final NotificationRepository notificationRepository;
-  final ImagePickerService imagePicker;
+  final AppServices services;
   final ThemeMode themeMode;
   final Future<void> Function(ThemeMode) onThemeModeChanged;
   final VoidCallback? onSignedUp;
   final int profileRevision;
   final Workout? initialWorkout;
   final bool enableOnboarding;
-  final LocalDataService? localDataService;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -96,8 +60,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   late final WorkoutController _controller = WorkoutController(
     workout: widget.initialWorkout,
-    repository: widget.repository,
-    statisticsRepository: widget.statisticsRepository,
+    repository: widget.services.workoutRepository,
+    statisticsRepository: widget.services.statisticsRepository,
   );
 
   @override
@@ -119,13 +83,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _maybeShowOnboarding() async {
     if (!widget.enableOnboarding) return;
-    final complete = await widget.settingsRepository.isOnboardingComplete();
+    final complete = await widget.services.settingsRepository
+        .isOnboardingComplete();
     if (!mounted || complete) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => OnboardingScreen(
-          settingsRepository: widget.settingsRepository,
-          authRepository: widget.authRepository,
+          settingsRepository: widget.services.settingsRepository,
+          authRepository: widget.services.authRepository,
           onSignedUp: widget.onSignedUp,
         ),
       ),
@@ -161,13 +126,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _loadCurrentWorkout() async {
-    final workout = await widget.repository.loadCurrent();
+    final workout = await widget.services.workoutRepository.loadCurrent();
     if (!mounted) return;
     _controller.replaceWorkout(workout);
   }
 
   Future<void> _loadProfile() async {
-    final profile = await widget.profileRepository.load();
+    final profile = await widget.services.profileRepository.load();
     if (!mounted) return;
     setState(() => _profile = profile);
   }
@@ -178,7 +143,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _performSync() async {
-    final repository = widget.syncRepository;
+    final repository = widget.services.syncRepository;
     if (!repository.isAvailable) return;
     try {
       await repository.syncNow();
@@ -195,7 +160,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _loadUnreadNotifications() async {
-    final repository = widget.notificationRepository;
+    final repository = widget.services.notificationRepository;
     if (!repository.isAvailable) {
       if (mounted && _unreadNotifications != 0) {
         setState(() => _unreadNotifications = 0);
@@ -214,7 +179,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _watchNotifications() {
     _notificationSubscription?.cancel();
-    final repository = widget.notificationRepository;
+    final repository = widget.services.notificationRepository;
     if (!repository.isAvailable) return;
 
     _notificationSubscription = repository.watchChanges().listen(
@@ -231,10 +196,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => NotificationsScreen(
-          repository: widget.notificationRepository,
-          profileContentRepository: widget.profileContentRepository,
-          friendsRepository: widget.friendsRepository,
-          routineRepository: widget.routineRepository,
+          repository: widget.services.notificationRepository,
+          profileContentRepository: widget.services.profileContentRepository,
+          friendsRepository: widget.services.friendsRepository,
+          routineRepository: widget.services.routineRepository,
         ),
       ),
     );
@@ -348,7 +313,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (_controller.workout.bodyweight != null) return true;
     if (!_controller.needsBodyweight) return true;
 
-    final last = await widget.settingsRepository.loadBodyweight();
+    final last = await widget.services.settingsRepository.loadBodyweight();
     if (!mounted) return false;
     final value = await showDialog<double>(
       context: context,
@@ -365,7 +330,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return false;
     }
 
-    await widget.settingsRepository.saveBodyweight(value);
+    await widget.services.settingsRepository.saveBodyweight(value);
     _controller.workout.bodyweight = value;
     return true;
   }
@@ -385,7 +350,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void _openHistory() {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => HistoryScreen(repository: widget.repository),
+        builder: (_) =>
+            HistoryScreen(repository: widget.services.workoutRepository),
       ),
     );
   }
@@ -417,15 +383,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openProfile() async {
-    if (widget.authRepository.isConfigured &&
-        widget.authRepository.currentUser == null) {
+    if (widget.services.authRepository.isConfigured &&
+        widget.services.authRepository.currentUser == null) {
       final goToSignIn = await _confirmSignInForProfile();
       if (!goToSignIn || !mounted) return;
 
       await Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => SignInScreen(
-            repository: widget.authRepository,
+            repository: widget.services.authRepository,
             onSignedUp: widget.onSignedUp,
           ),
         ),
@@ -436,12 +402,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => ProfileScreen(
-          profileRepository: widget.profileRepository,
-          authRepository: widget.authRepository,
-          friendsRepository: widget.friendsRepository,
-          profileContentRepository: widget.profileContentRepository,
-          routineRepository: widget.routineRepository,
-          imagePicker: widget.imagePicker,
+          profileRepository: widget.services.profileRepository,
+          authRepository: widget.services.authRepository,
+          friendsRepository: widget.services.friendsRepository,
+          profileContentRepository: widget.services.profileContentRepository,
+          routineRepository: widget.services.routineRepository,
+          imagePicker: widget.services.imagePicker,
         ),
       ),
     );
@@ -452,8 +418,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => RoutinesScreen(
-          repository: widget.routineRepository,
-          statisticsRepository: widget.statisticsRepository,
+          repository: widget.services.routineRepository,
+          statisticsRepository: widget.services.statisticsRepository,
           onTemplatesChanged: _templatesChanged,
           onRoutinesChanged: _syncInBackground,
         ),
@@ -469,7 +435,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
     if (name == null || name.isEmpty) return;
 
-    await widget.routineRepository.saveRoutine(
+    await widget.services.routineRepository.saveRoutine(
       Routine(
         name: name,
         exercises: _controller.exercises
@@ -492,7 +458,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _startRoutine() async {
-    final routines = await widget.routineRepository.loadRoutines();
+    final routines = await widget.services.routineRepository.loadRoutines();
     if (!mounted) return;
 
     if (routines.isEmpty) {
@@ -545,7 +511,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             onProfile: _openProfile,
             onNotifications: _openNotifications,
             unreadNotifications: _unreadNotifications,
-            showNotifications: widget.notificationRepository.isAvailable,
+            showNotifications:
+                widget.services.notificationRepository.isAvailable,
           ),
           bottomNavigationBar: NavigationBar(
             key: const Key('bottom-navigation-bar'),
@@ -578,8 +545,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             children: [
               Column(
                 children: [
-                  if (widget.authRepository.isConfigured &&
-                      widget.authRepository.currentUser != null &&
+                  if (widget.services.authRepository.isConfigured &&
+                      widget.services.authRepository.currentUser != null &&
                       _profile.username == null &&
                       _profile.displayName.trim().isNotEmpty)
                     ProfileSetupBanner(onTap: _openProfile),
@@ -640,38 +607,29 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ),
                   ),
                   GoalsDashboard(
-                    repository: widget.statisticsRepository,
-                    settingsRepository: widget.settingsRepository,
+                    repository: widget.services.statisticsRepository,
+                    settingsRepository: widget.services.settingsRepository,
                     revision: _goalsRevision,
                   ),
                   Expanded(
                     child: WorkoutView(
                       controller: _controller,
-                      statisticsRepository: widget.statisticsRepository,
+                      statisticsRepository:
+                          widget.services.statisticsRepository,
                       onTemplatesChanged: _templatesChanged,
                     ),
                   ),
                 ],
               ),
               StatisticsView(
-                repository: widget.statisticsRepository,
-                settingsRepository: widget.settingsRepository,
+                repository: widget.services.statisticsRepository,
+                settingsRepository: widget.services.settingsRepository,
                 revision: _exerciseRevision,
                 goalsRevision: _goalsRevision,
                 onDataChanged: _syncInBackground,
               ),
               SettingsScreen(
-                repository: widget.settingsRepository,
-                authRepository: widget.authRepository,
-                syncRepository: widget.syncRepository,
-                friendsRepository: widget.friendsRepository,
-                profileContentRepository: widget.profileContentRepository,
-                activityRepository: widget.activityRepository,
-                routineRepository: widget.routineRepository,
-                workoutRepository: widget.repository,
-                statisticsRepository: widget.statisticsRepository,
-                profileRepository: widget.profileRepository,
-                localDataService: widget.localDataService,
+                services: widget.services,
                 onSignedUp: widget.onSignedUp,
                 onLocalDataCleared: _onLocalDataCleared,
                 onGoalsSaved: _goalsChanged,
