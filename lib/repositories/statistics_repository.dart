@@ -20,8 +20,6 @@ abstract class StatisticsRepository {
   Future<LastSession?> lastSessionForExercise(String templateId);
   Future<StatisticsOverview> statisticsOverview();
   Future<List<PersonalRecord>> personalRecords();
-  Future<int> exercisePrRepCount(String templateId);
-  Future<void> setExercisePrRepCount(String templateId, int repCount);
   Future<List<ManualPr>> manualPrs(String templateId);
   Future<ManualPr> addManualPr({
     required String templateId,

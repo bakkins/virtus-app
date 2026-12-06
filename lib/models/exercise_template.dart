@@ -8,7 +8,6 @@ class ExerciseTemplate {
     required this.normalizedName,
     this.category,
     this.exerciseType = ExerciseType.weighted,
-    this.prRepCount,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -19,7 +18,6 @@ class ExerciseTemplate {
   final String normalizedName;
   final String? category;
   final ExerciseType exerciseType;
-  final int? prRepCount;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;

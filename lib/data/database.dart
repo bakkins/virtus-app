@@ -40,7 +40,6 @@ class ExerciseTemplates extends Table {
   TextColumn get category => text().nullable()();
   TextColumn get exerciseType =>
       text().withDefault(const Constant('weighted'))();
-  IntColumn get prRepCount => integer().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
@@ -155,7 +154,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _open());
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -172,7 +171,6 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(routineExercises);
       }
       if (from < 4) {
-        await m.addColumn(exerciseTemplates, exerciseTemplates.prRepCount);
         await m.createTable(exercisePrs);
       }
       if (from < 5) {
@@ -228,6 +226,22 @@ class AppDatabase extends _$AppDatabase {
       if (from < 9) {
         await m.addColumn(workouts, workouts.bodyweight);
         await m.addColumn(exerciseTemplates, exerciseTemplates.exerciseType);
+      }
+      if (from >= 4 && from < 10) {
+        // The old manual-PR rep target was removed. Older databases created
+        // the column in schema 4; fresh databases never create it. Some test
+        // and legacy databases may not have it, so check first.
+        final columns = await customSelect(
+          'PRAGMA table_info(exercise_templates)',
+        ).get();
+        final hasColumn = columns.any(
+          (row) => row.read<String>('name') == 'pr_rep_count',
+        );
+        if (hasColumn) {
+          await customStatement(
+            'ALTER TABLE exercise_templates DROP COLUMN pr_rep_count',
+          );
+        }
       }
     },
   );

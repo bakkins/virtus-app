@@ -779,17 +779,6 @@ class $ExerciseTemplatesTable extends ExerciseTemplates
     requiredDuringInsert: false,
     defaultValue: const Constant('weighted'),
   );
-  static const VerificationMeta _prRepCountMeta = const VerificationMeta(
-    'prRepCount',
-  );
-  @override
-  late final GeneratedColumn<int> prRepCount = GeneratedColumn<int>(
-    'pr_rep_count',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -831,7 +820,6 @@ class $ExerciseTemplatesTable extends ExerciseTemplates
     normalizedName,
     category,
     exerciseType,
-    prRepCount,
     createdAt,
     updatedAt,
     deletedAt,
@@ -893,15 +881,6 @@ class $ExerciseTemplatesTable extends ExerciseTemplates
         ),
       );
     }
-    if (data.containsKey('pr_rep_count')) {
-      context.handle(
-        _prRepCountMeta,
-        prRepCount.isAcceptableOrUnknown(
-          data['pr_rep_count']!,
-          _prRepCountMeta,
-        ),
-      );
-    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -957,10 +936,6 @@ class $ExerciseTemplatesTable extends ExerciseTemplates
         DriftSqlType.string,
         data['${effectivePrefix}exercise_type'],
       )!,
-      prRepCount: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}pr_rep_count'],
-      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -990,7 +965,6 @@ class ExerciseTemplate extends DataClass
   final String normalizedName;
   final String? category;
   final String exerciseType;
-  final int? prRepCount;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -1001,7 +975,6 @@ class ExerciseTemplate extends DataClass
     required this.normalizedName,
     this.category,
     required this.exerciseType,
-    this.prRepCount,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -1017,9 +990,6 @@ class ExerciseTemplate extends DataClass
       map['category'] = Variable<String>(category);
     }
     map['exercise_type'] = Variable<String>(exerciseType);
-    if (!nullToAbsent || prRepCount != null) {
-      map['pr_rep_count'] = Variable<int>(prRepCount);
-    }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
@@ -1038,9 +1008,6 @@ class ExerciseTemplate extends DataClass
           ? const Value.absent()
           : Value(category),
       exerciseType: Value(exerciseType),
-      prRepCount: prRepCount == null && nullToAbsent
-          ? const Value.absent()
-          : Value(prRepCount),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
@@ -1061,7 +1028,6 @@ class ExerciseTemplate extends DataClass
       normalizedName: serializer.fromJson<String>(json['normalizedName']),
       category: serializer.fromJson<String?>(json['category']),
       exerciseType: serializer.fromJson<String>(json['exerciseType']),
-      prRepCount: serializer.fromJson<int?>(json['prRepCount']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
@@ -1077,7 +1043,6 @@ class ExerciseTemplate extends DataClass
       'normalizedName': serializer.toJson<String>(normalizedName),
       'category': serializer.toJson<String?>(category),
       'exerciseType': serializer.toJson<String>(exerciseType),
-      'prRepCount': serializer.toJson<int?>(prRepCount),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
@@ -1091,7 +1056,6 @@ class ExerciseTemplate extends DataClass
     String? normalizedName,
     Value<String?> category = const Value.absent(),
     String? exerciseType,
-    Value<int?> prRepCount = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
@@ -1102,7 +1066,6 @@ class ExerciseTemplate extends DataClass
     normalizedName: normalizedName ?? this.normalizedName,
     category: category.present ? category.value : this.category,
     exerciseType: exerciseType ?? this.exerciseType,
-    prRepCount: prRepCount.present ? prRepCount.value : this.prRepCount,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -1119,9 +1082,6 @@ class ExerciseTemplate extends DataClass
       exerciseType: data.exerciseType.present
           ? data.exerciseType.value
           : this.exerciseType,
-      prRepCount: data.prRepCount.present
-          ? data.prRepCount.value
-          : this.prRepCount,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -1137,7 +1097,6 @@ class ExerciseTemplate extends DataClass
           ..write('normalizedName: $normalizedName, ')
           ..write('category: $category, ')
           ..write('exerciseType: $exerciseType, ')
-          ..write('prRepCount: $prRepCount, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -1153,7 +1112,6 @@ class ExerciseTemplate extends DataClass
     normalizedName,
     category,
     exerciseType,
-    prRepCount,
     createdAt,
     updatedAt,
     deletedAt,
@@ -1168,7 +1126,6 @@ class ExerciseTemplate extends DataClass
           other.normalizedName == this.normalizedName &&
           other.category == this.category &&
           other.exerciseType == this.exerciseType &&
-          other.prRepCount == this.prRepCount &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -1181,7 +1138,6 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
   final Value<String> normalizedName;
   final Value<String?> category;
   final Value<String> exerciseType;
-  final Value<int?> prRepCount;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
@@ -1193,7 +1149,6 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
     this.normalizedName = const Value.absent(),
     this.category = const Value.absent(),
     this.exerciseType = const Value.absent(),
-    this.prRepCount = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -1206,7 +1161,6 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
     required String normalizedName,
     this.category = const Value.absent(),
     this.exerciseType = const Value.absent(),
-    this.prRepCount = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.deletedAt = const Value.absent(),
@@ -1223,7 +1177,6 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
     Expression<String>? normalizedName,
     Expression<String>? category,
     Expression<String>? exerciseType,
-    Expression<int>? prRepCount,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
@@ -1236,7 +1189,6 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
       if (normalizedName != null) 'normalized_name': normalizedName,
       if (category != null) 'category': category,
       if (exerciseType != null) 'exercise_type': exerciseType,
-      if (prRepCount != null) 'pr_rep_count': prRepCount,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -1251,7 +1203,6 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
     Value<String>? normalizedName,
     Value<String?>? category,
     Value<String>? exerciseType,
-    Value<int?>? prRepCount,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
@@ -1264,7 +1215,6 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
       normalizedName: normalizedName ?? this.normalizedName,
       category: category ?? this.category,
       exerciseType: exerciseType ?? this.exerciseType,
-      prRepCount: prRepCount ?? this.prRepCount,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -1293,9 +1243,6 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
     if (exerciseType.present) {
       map['exercise_type'] = Variable<String>(exerciseType.value);
     }
-    if (prRepCount.present) {
-      map['pr_rep_count'] = Variable<int>(prRepCount.value);
-    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -1320,7 +1267,6 @@ class ExerciseTemplatesCompanion extends UpdateCompanion<ExerciseTemplate> {
           ..write('normalizedName: $normalizedName, ')
           ..write('category: $category, ')
           ..write('exerciseType: $exerciseType, ')
-          ..write('prRepCount: $prRepCount, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -4268,7 +4214,6 @@ typedef $$ExerciseTemplatesTableCreateCompanionBuilder =
       required String normalizedName,
       Value<String?> category,
       Value<String> exerciseType,
-      Value<int?> prRepCount,
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<DateTime?> deletedAt,
@@ -4282,7 +4227,6 @@ typedef $$ExerciseTemplatesTableUpdateCompanionBuilder =
       Value<String> normalizedName,
       Value<String?> category,
       Value<String> exerciseType,
-      Value<int?> prRepCount,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
@@ -4395,11 +4339,6 @@ class $$ExerciseTemplatesTableFilterComposer
 
   ColumnFilters<String> get exerciseType => $composableBuilder(
     column: $table.exerciseType,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get prRepCount => $composableBuilder(
-    column: $table.prRepCount,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4533,11 +4472,6 @@ class $$ExerciseTemplatesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get prRepCount => $composableBuilder(
-    column: $table.prRepCount,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -4582,11 +4516,6 @@ class $$ExerciseTemplatesTableAnnotationComposer
 
   GeneratedColumn<String> get exerciseType => $composableBuilder(
     column: $table.exerciseType,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<int> get prRepCount => $composableBuilder(
-    column: $table.prRepCount,
     builder: (column) => column,
   );
 
@@ -4718,7 +4647,6 @@ class $$ExerciseTemplatesTableTableManager
                 Value<String> normalizedName = const Value.absent(),
                 Value<String?> category = const Value.absent(),
                 Value<String> exerciseType = const Value.absent(),
-                Value<int?> prRepCount = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -4730,7 +4658,6 @@ class $$ExerciseTemplatesTableTableManager
                 normalizedName: normalizedName,
                 category: category,
                 exerciseType: exerciseType,
-                prRepCount: prRepCount,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -4744,7 +4671,6 @@ class $$ExerciseTemplatesTableTableManager
                 required String normalizedName,
                 Value<String?> category = const Value.absent(),
                 Value<String> exerciseType = const Value.absent(),
-                Value<int?> prRepCount = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -4756,7 +4682,6 @@ class $$ExerciseTemplatesTableTableManager
                 normalizedName: normalizedName,
                 category: category,
                 exerciseType: exerciseType,
-                prRepCount: prRepCount,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,

@@ -1,9 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:uuid/uuid.dart';
 import 'package:virtus_app/data/local_account.dart';
 import 'package:virtus_app/models/exercise.dart';
 import 'package:virtus_app/models/exercise_template.dart';
-import 'package:virtus_app/models/exercise_type.dart';
 import 'package:virtus_app/models/routine.dart';
 import 'package:virtus_app/models/visibility.dart';
 import 'package:virtus_app/models/workout.dart';
@@ -11,6 +9,7 @@ import 'package:virtus_app/models/workout_set.dart';
 import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
+import 'package:virtus_app/repositories/sync/supabase_sync_mappers.dart';
 import 'package:virtus_app/repositories/sync_repository.dart';
 import 'package:virtus_app/repositories/workout_repository.dart';
 
@@ -92,7 +91,7 @@ class SupabaseSyncRepository implements SyncRepository {
     var pushed = 0;
     for (final workout in localWorkouts) {
       final remote = remoteById[workout.id];
-      if (remote == null || _isLocalNewer(workout.updatedAt, remote)) {
+      if (remote == null || isLocalNewer(workout.updatedAt, remote)) {
         await _pushWorkout(userId, workout);
         pushed++;
       }
@@ -102,7 +101,7 @@ class SupabaseSyncRepository implements SyncRepository {
     for (final entry in remoteById.entries) {
       final remote = entry.value;
       final local = localById[entry.key];
-      if (local != null && !_isRemoteNewer(remote, local.updatedAt)) {
+      if (local != null && !isRemoteNewer(remote, local.updatedAt)) {
         continue;
       }
       final workout = await _pullWorkout(remote);
@@ -132,11 +131,11 @@ class SupabaseSyncRepository implements SyncRepository {
     var pushed = 0;
     for (final template in localTemplates) {
       final remote = remoteByName[template.normalizedName];
-      if (remote == null || _isLocalNewer(template.updatedAt, remote)) {
+      if (remote == null || isLocalNewer(template.updatedAt, remote)) {
         await _client
             .from('exercise_templates')
             .upsert(
-              _templateRow(userId, template, remote),
+              templateRow(userId, template, remote),
               onConflict: 'user_id,normalized_name',
             );
         pushed++;
@@ -147,10 +146,10 @@ class SupabaseSyncRepository implements SyncRepository {
     for (final entry in remoteByName.entries) {
       final remote = entry.value;
       final local = localByName[entry.key];
-      if (local != null && !_isRemoteNewer(remote, local.updatedAt)) {
+      if (local != null && !isRemoteNewer(remote, local.updatedAt)) {
         continue;
       }
-      await _statistics.replaceSyncedTemplate(_templateFromRow(remote, local));
+      await _statistics.replaceSyncedTemplate(templateFromRow(remote, local));
       pulled++;
     }
 
@@ -173,7 +172,7 @@ class SupabaseSyncRepository implements SyncRepository {
     var pushed = 0;
     for (final routine in localRoutines) {
       final remote = remoteById[routine.id];
-      if (remote == null || _isLocalNewer(routine.updatedAt, remote)) {
+      if (remote == null || isLocalNewer(routine.updatedAt, remote)) {
         await _pushRoutine(userId, routine);
         pushed++;
       }
@@ -183,7 +182,7 @@ class SupabaseSyncRepository implements SyncRepository {
     for (final entry in remoteById.entries) {
       final remote = entry.value;
       final local = localById[entry.key];
-      if (local != null && !_isRemoteNewer(remote, local.updatedAt)) {
+      if (local != null && !isRemoteNewer(remote, local.updatedAt)) {
         continue;
       }
       final routine = await _pullRoutine(remote);
@@ -213,7 +212,7 @@ class SupabaseSyncRepository implements SyncRepository {
     var pushed = 0;
     for (final pr in localPrs) {
       final remote = remoteById[pr.id];
-      if (remote == null || _isLocalNewer(pr.updatedAt, remote)) {
+      if (remote == null || isLocalNewer(pr.updatedAt, remote)) {
         await _client.from('exercise_prs').upsert({
           'id': pr.id,
           'user_id': userId,
@@ -233,10 +232,10 @@ class SupabaseSyncRepository implements SyncRepository {
     for (final entry in remoteById.entries) {
       final remote = entry.value;
       final local = localById[entry.key];
-      if (local != null && !_isRemoteNewer(remote, local.updatedAt)) {
+      if (local != null && !isRemoteNewer(remote, local.updatedAt)) {
         continue;
       }
-      await _statistics.replaceSyncedManualPr(_manualPrFromRow(remote));
+      await _statistics.replaceSyncedManualPr(manualPrFromRow(remote));
       pulled++;
     }
 
@@ -346,62 +345,14 @@ class SupabaseSyncRepository implements SyncRepository {
     return Workout(
       id: id,
       name: row['name'] as String,
-      date: _parseDate(row['date']) ?? DateTime.now().toUtc(),
-      createdAt: _parseDate(row['created_at']) ?? DateTime.now().toUtc(),
-      updatedAt: _parseDate(row['updated_at']) ?? DateTime.now().toUtc(),
-      deletedAt: _parseDate(row['deleted_at']),
+      date: parseDate(row['date']) ?? DateTime.now().toUtc(),
+      createdAt: parseDate(row['created_at']) ?? DateTime.now().toUtc(),
+      updatedAt: parseDate(row['updated_at']) ?? DateTime.now().toUtc(),
+      deletedAt: parseDate(row['deleted_at']),
       visibility: ContentVisibility.fromValue(row['visibility']),
       showDetails: row['show_details'] as bool? ?? true,
       bodyweight: (row['bodyweight'] as num?)?.toDouble(),
       exercises: exercises,
-    );
-  }
-
-  Map<String, Object?> _templateRow(
-    String userId,
-    ExerciseTemplate template,
-    Map<String, dynamic>? remote,
-  ) {
-    final localCategory = template.category?.trim();
-    final remoteCategory = _stringOrNull(remote?['category']);
-    final remoteRepCount = (remote?['pr_rep_count'] as num?)?.toInt();
-    return {
-      'user_id': userId,
-      'normalized_name': template.normalizedName,
-      'name': template.name,
-      'category': localCategory == null || localCategory.isEmpty
-          ? remoteCategory
-          : localCategory,
-      'exercise_type': template.exerciseType.value,
-      'pr_rep_count': template.prRepCount ?? remoteRepCount,
-      'created_at': template.createdAt.toUtc().toIso8601String(),
-      'updated_at': template.updatedAt.toUtc().toIso8601String(),
-      'deleted_at': template.deletedAt?.toUtc().toIso8601String(),
-    };
-  }
-
-  ExerciseTemplate _templateFromRow(
-    Map<String, dynamic> row,
-    ExerciseTemplate? local,
-  ) {
-    final createdAt = _parseDate(row['created_at']) ?? DateTime.now().toUtc();
-    final deletedAt = _parseDate(row['deleted_at']);
-    final remoteCategory = _stringOrNull(row['category']);
-    final remoteRepCount = (row['pr_rep_count'] as num?)?.toInt();
-    return ExerciseTemplate(
-      id: local?.id ?? const Uuid().v4(),
-      name: row['name'] as String? ?? row['normalized_name'] as String,
-      normalizedName: row['normalized_name'] as String,
-      category: deletedAt == null
-          ? remoteCategory ?? local?.category
-          : remoteCategory,
-      exerciseType: ExerciseType.fromValue(row['exercise_type']),
-      prRepCount: deletedAt == null
-          ? remoteRepCount ?? local?.prRepCount
-          : remoteRepCount,
-      createdAt: createdAt,
-      updatedAt: _parseDate(row['updated_at']) ?? createdAt,
-      deletedAt: deletedAt,
     );
   }
 
@@ -446,7 +397,7 @@ class SupabaseSyncRepository implements SyncRepository {
 
   Future<Routine> _pullRoutine(Map<String, dynamic> row) async {
     final id = row['id'] as String;
-    final deletedAt = _parseDate(row['deleted_at']);
+    final deletedAt = parseDate(row['deleted_at']);
 
     final exerciseRows = deletedAt == null
         ? await _client
@@ -459,8 +410,8 @@ class SupabaseSyncRepository implements SyncRepository {
     return Routine(
       id: id,
       name: row['name'] as String,
-      createdAt: _parseDate(row['created_at']) ?? DateTime.now().toUtc(),
-      updatedAt: _parseDate(row['updated_at']) ?? DateTime.now().toUtc(),
+      createdAt: parseDate(row['created_at']) ?? DateTime.now().toUtc(),
+      updatedAt: parseDate(row['updated_at']) ?? DateTime.now().toUtc(),
       deletedAt: deletedAt,
       visibility: ContentVisibility.fromValue(row['visibility']),
       exercises: [
@@ -474,25 +425,11 @@ class SupabaseSyncRepository implements SyncRepository {
     );
   }
 
-  ManualPrSyncRecord _manualPrFromRow(Map<String, dynamic> row) {
-    final date = _parseDate(row['date']) ?? DateTime.now().toUtc();
-    return ManualPrSyncRecord(
-      id: row['id'] as String,
-      exerciseName: row['exercise_name'] as String,
-      normalizedName: row['normalized_name'] as String,
-      repCount: (row['rep_count'] as num).toInt(),
-      weight: (row['weight'] as num).toDouble(),
-      date: date,
-      updatedAt: _parseDate(row['updated_at']) ?? date,
-      deletedAt: _parseDate(row['deleted_at']),
-    );
-  }
-
   Future<void> _syncPersonalRecords(String userId) async {
     final records = await _statistics.personalRecords();
     final now = DateTime.now().toUtc().toIso8601String();
     final rows = [
-      for (final record in records) _personalRecordRow(userId, record, now),
+      for (final record in records) personalRecordRow(userId, record, now),
     ];
     final keep = rows.map((row) => row['normalized_name']).toSet();
 
@@ -521,51 +458,5 @@ class SupabaseSyncRepository implements SyncRepository {
           .from('profile_personal_records')
           .upsert(rows, onConflict: 'user_id,normalized_name');
     }
-  }
-
-  Map<String, Object?> _personalRecordRow(
-    String userId,
-    PersonalRecord record,
-    String updatedAt,
-  ) => {
-    'user_id': userId,
-    'normalized_name': record.exerciseName.trim().toLowerCase(),
-    'exercise_name': record.exerciseName,
-    'set_count': record.setCount,
-    'best_weight': record.bestWeight.weight,
-    'best_weight_reps': record.bestWeight.reps,
-    'best_e1rm': record.bestEstimatedOneRm.estimatedOneRm,
-    'best_e1rm_weight': record.bestEstimatedOneRm.weight,
-    'best_e1rm_reps': record.bestEstimatedOneRm.reps,
-    'best_volume': record.bestVolume.volume,
-    'best_volume_weight': record.bestVolume.weight,
-    'best_volume_reps': record.bestVolume.reps,
-    'best_reps': record.bestReps.reps,
-    'best_reps_weight': record.bestReps.weight,
-    'updated_at': updatedAt,
-  };
-
-  bool _isLocalNewer(DateTime localUpdatedAt, Map<String, dynamic> remote) {
-    final remoteUpdatedAt = _parseDate(remote['updated_at']);
-    if (remoteUpdatedAt == null) return true;
-    return localUpdatedAt.toUtc().isAfter(remoteUpdatedAt.toUtc());
-  }
-
-  bool _isRemoteNewer(Map<String, dynamic> remote, DateTime localUpdatedAt) {
-    final remoteUpdatedAt = _parseDate(remote['updated_at']);
-    if (remoteUpdatedAt == null) return false;
-    return remoteUpdatedAt.toUtc().isAfter(localUpdatedAt.toUtc());
-  }
-
-  String? _stringOrNull(Object? value) {
-    if (value is! String) return null;
-    final trimmed = value.trim();
-    return trimmed.isEmpty ? null : trimmed;
-  }
-
-  DateTime? _parseDate(Object? value) {
-    if (value is DateTime) return value;
-    if (value is String) return DateTime.tryParse(value);
-    return null;
   }
 }

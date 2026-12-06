@@ -86,6 +86,35 @@ class DriftStatisticsRepository implements StatisticsRepository {
   @override
   Future<List<SetProgress>> exerciseHistory(String templateId) async {
     final fallbackBodyweight = await _loadBodyweight();
+    final rows = await _historyRows(templateId: templateId);
+    return rows.map((row) => _progressForRow(row, fallbackBodyweight)).toList();
+  }
+
+  Future<Map<String, List<SetProgress>>> _allExerciseHistory() async {
+    final fallbackBodyweight = await _loadBodyweight();
+    final rows = await _historyRows();
+    final history = <String, List<SetProgress>>{};
+
+    for (final row in rows) {
+      final exercise = row.readTable(_db.exercises);
+      final templateId = exercise.templateId;
+      if (templateId == null) continue;
+      history
+          .putIfAbsent(templateId, () => [])
+          .add(_progressForRow(row, fallbackBodyweight));
+    }
+    return history;
+  }
+
+  Future<List<TypedResult>> _historyRows({String? templateId}) async {
+    var condition =
+        _db.workouts.ownerId.equals(_owner) &
+        _db.workouts.deletedAt.isNull() &
+        _db.workouts.status.equals('completed');
+    if (templateId != null) {
+      condition = condition & _db.exercises.templateId.equals(templateId);
+    }
+
     final query =
         _db.select(_db.workoutSets).join([
             innerJoin(
@@ -101,37 +130,36 @@ class DriftStatisticsRepository implements StatisticsRepository {
               _db.exerciseTemplates.id.equalsExp(_db.exercises.templateId),
             ),
           ])
-          ..where(
-            _db.exercises.templateId.equals(templateId) &
-                _db.workouts.ownerId.equals(_owner) &
-                _db.workouts.deletedAt.isNull() &
-                _db.workouts.status.equals('completed'),
-          )
-          ..orderBy([OrderingTerm.desc(_db.workouts.date)]);
+          ..where(condition)
+          ..orderBy([
+            OrderingTerm.desc(_db.workouts.date),
+            OrderingTerm.desc(_db.workouts.id),
+            OrderingTerm.asc(_db.exercises.position),
+            OrderingTerm.asc(_db.workoutSets.position),
+          ]);
+    return query.get();
+  }
 
-    final rows = await query.get();
+  SetProgress _progressForRow(TypedResult row, double? fallbackBodyweight) {
+    final set = row.readTable(_db.workoutSets);
+    final exercise = row.readTable(_db.exercises);
+    final workout = row.readTable(_db.workouts);
+    final template = row.readTableOrNull(_db.exerciseTemplates);
+    final type = ExerciseType.fromValue(template?.exerciseType);
+    final load = effectiveWeight(
+      type: type,
+      weight: set.weight,
+      bodyweight: workout.bodyweight ?? fallbackBodyweight,
+    );
 
-    return rows.map((row) {
-      final set = row.readTable(_db.workoutSets);
-      final exercise = row.readTable(_db.exercises);
-      final workout = row.readTable(_db.workouts);
-      final template = row.readTableOrNull(_db.exerciseTemplates);
-      final type = ExerciseType.fromValue(template?.exerciseType);
-      final load = effectiveWeight(
-        type: type,
-        weight: set.weight,
-        bodyweight: workout.bodyweight ?? fallbackBodyweight,
-      );
-
-      return SetProgress(
-        date: workout.date,
-        workoutName: workout.name,
-        exerciseName: exercise.name,
-        weight: load,
-        reps: set.reps,
-        rir: set.rir,
-      );
-    }).toList();
+    return SetProgress(
+      date: workout.date,
+      workoutName: workout.name,
+      exerciseName: exercise.name,
+      weight: load,
+      reps: set.reps,
+      rir: set.rir,
+    );
   }
 
   Future<double?> _loadBodyweight() async {
@@ -386,10 +414,12 @@ class DriftStatisticsRepository implements StatisticsRepository {
   @override
   Future<List<PersonalRecord>> personalRecords() async {
     final exercises = await savedExercises();
+    final histories = await _allExerciseHistory();
+    final manualPrs = await _allManualPrs();
     final records = <PersonalRecord>[];
 
     for (final exercise in exercises) {
-      final history = await exerciseHistory(exercise.id);
+      final history = histories[exercise.id] ?? const <SetProgress>[];
       final logged = history.where((set) => set.reps > 0).toList();
       if (logged.isEmpty) continue;
 
@@ -410,8 +440,7 @@ class DriftStatisticsRepository implements StatisticsRepository {
         return b.weight > a.weight ? b : a;
       });
 
-      final prs = await manualPrs(exercise.id);
-      final manualPr = prs.isEmpty ? null : prs.first;
+      final manualPr = manualPrs[exercise.id];
 
       records.add(
         PersonalRecord(
@@ -437,30 +466,6 @@ class DriftStatisticsRepository implements StatisticsRepository {
   }
 
   @override
-  Future<int> exercisePrRepCount(String templateId) async {
-    final row =
-        await (_db.select(
-              _db.exerciseTemplates,
-            )..where((t) => t.id.equals(templateId) & t.ownerId.equals(_owner)))
-            .getSingleOrNull();
-    final stored = row?.prRepCount ?? 1;
-    return stored == 5 ? 5 : 1;
-  }
-
-  @override
-  Future<void> setExercisePrRepCount(String templateId, int repCount) async {
-    final normalized = repCount == 5 ? 5 : 1;
-    await (_db.update(
-      _db.exerciseTemplates,
-    )..where((t) => t.id.equals(templateId) & t.ownerId.equals(_owner))).write(
-      ExerciseTemplatesCompanion(
-        prRepCount: Value(normalized),
-        updatedAt: Value(DateTime.now()),
-      ),
-    );
-  }
-
-  @override
   Future<List<ManualPr>> manualPrs(String templateId) async {
     final rows =
         await (_db.select(_db.exercisePrs)
@@ -473,18 +478,30 @@ class DriftStatisticsRepository implements StatisticsRepository {
               ..orderBy([(p) => OrderingTerm.desc(p.date)]))
             .get();
 
-    return rows
-        .map(
-          (row) => ManualPr(
-            id: row.id,
-            templateId: row.templateId,
-            repCount: row.repCount,
-            weight: row.weight,
-            date: row.date,
-          ),
-        )
-        .toList();
+    return rows.map(_manualPrFromRow).toList();
   }
+
+  Future<Map<String, ManualPr>> _allManualPrs() async {
+    final rows =
+        await (_db.select(_db.exercisePrs)
+              ..where((p) => p.ownerId.equals(_owner) & p.deletedAt.isNull())
+              ..orderBy([(p) => OrderingTerm.desc(p.date)]))
+            .get();
+
+    final result = <String, ManualPr>{};
+    for (final row in rows) {
+      result.putIfAbsent(row.templateId, () => _manualPrFromRow(row));
+    }
+    return result;
+  }
+
+  ManualPr _manualPrFromRow(ExercisePr row) => ManualPr(
+    id: row.id,
+    templateId: row.templateId,
+    repCount: row.repCount,
+    weight: row.weight,
+    date: row.date,
+  );
 
   @override
   Future<ManualPr> addManualPr({
@@ -540,7 +557,6 @@ class DriftStatisticsRepository implements StatisticsRepository {
             normalizedName: row.normalizedName,
             category: row.category,
             exerciseType: ExerciseType.fromValue(row.exerciseType),
-            prRepCount: row.prRepCount,
             createdAt: row.createdAt,
             updatedAt: row.updatedAt,
             deletedAt: row.deletedAt,
@@ -570,7 +586,6 @@ class DriftStatisticsRepository implements StatisticsRepository {
               normalizedName: template.normalizedName,
               category: Value(template.category),
               exerciseType: Value(template.exerciseType.value),
-              prRepCount: Value(template.prRepCount),
               createdAt: template.createdAt,
               updatedAt: template.updatedAt,
               deletedAt: Value(template.deletedAt),
@@ -586,7 +601,6 @@ class DriftStatisticsRepository implements StatisticsRepository {
         name: Value(template.name),
         category: Value(template.category),
         exerciseType: Value(template.exerciseType.value),
-        prRepCount: Value(template.prRepCount),
         updatedAt: Value(template.updatedAt),
         deletedAt: Value(template.deletedAt),
       ),

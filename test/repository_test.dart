@@ -64,6 +64,31 @@ void main() {
     expect(loaded.exercises.single.sets.length, 2);
   });
 
+  test('saveCurrent updates a draft in place and removes stale rows', () async {
+    final firstSet = WorkoutSet(weight: 60, reps: 8, rir: 2);
+    final staleSet = WorkoutSet(weight: 50, reps: 10, rir: 3);
+    final exercise = Exercise(name: 'Bench Press', sets: [firstSet, staleSet]);
+    final workout = Workout(
+      name: 'Draft',
+      date: DateTime(2026, 12, 1),
+      exercises: [exercise],
+    );
+
+    await repository.saveCurrent(workout);
+
+    firstSet.reps = 9;
+    exercise.sets = [firstSet];
+    await repository.saveCurrent(workout);
+
+    final loaded = await repository.loadCurrent();
+    expect(loaded, isNotNull);
+    expect(loaded!.id, workout.id);
+    expect(loaded.exercises.single.id, exercise.id);
+    expect(loaded.exercises.single.sets.single.id, firstSet.id);
+    expect(loaded.exercises.single.sets.single.reps, 9);
+    expect(loaded.exercises.single.sets, hasLength(1));
+  });
+
   test('finishing moves workout into history', () async {
     final workout = sampleWorkout();
     await repository.saveCurrent(workout);
@@ -824,7 +849,6 @@ void main() {
         name: 'Bench Press',
         normalizedName: 'bench press',
         category: 'Chest',
-        prRepCount: 5,
         createdAt: DateTime(2026, 11, 1),
         updatedAt: DateTime(2026, 12, 4),
       ),
@@ -832,7 +856,6 @@ void main() {
 
     final merged = (await stats.savedExercises()).single;
     expect(merged.id, local.id);
-    expect(await stats.exercisePrRepCount(local.id), 5);
 
     await stats.replaceSyncedTemplate(
       ExerciseTemplate(
@@ -840,7 +863,6 @@ void main() {
         name: 'Bench Press',
         normalizedName: 'bench press',
         category: 'Chest',
-        prRepCount: 5,
         createdAt: DateTime(2026, 11, 1),
         updatedAt: DateTime(2026, 12, 5),
         deletedAt: DateTime(2026, 12, 5),
