@@ -24,9 +24,8 @@ migrate_working_dir/
 !.env.example
 !.env.sample
 
-# Local dart-define config
+# Legacy local dart-define config (migrate to .env)
 dart_defines*.json
-!dart_defines.example.json
 
 # The .vscode folder contains launch configuration and tasks you configure in
 # VS Code which you may wish to be included in version control, so this line

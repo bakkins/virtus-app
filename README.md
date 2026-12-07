@@ -15,13 +15,13 @@ The app runs fully offline when Supabase is not configured. To enable Account/Au
    supabase status
    ```
    `supabase migration up` creates the workout sync/profile tables, the exercise-library and routine sync tables, the avatar storage bucket, friendships, shared profile records, workout likes and comments, in-app notifications, and RLS policies. Run it once after starting a fresh local stack.
-4. Copy `dart_defines.example.json` to a local file such as `dart_defines.local.json` and replace the anon key with the local anon key from `supabase status`. The local file is gitignored.
+4. Copy `.env.example` to `.env` and replace the anon key with the local anon key from `supabase status`. `.env` is gitignored.
 5. Run the app with:
    ```powershell
-   flutter run --dart-define-from-file=dart_defines.local.json
+   flutter run --dart-define-from-file=.env
    ```
 
-Use `--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...` instead if you do not want a define file.
+Use `--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...` instead if you prefer passing values directly; explicit `--dart-define` values override entries from `.env`.
 
 Never commit service-role keys. The Flutter app only needs the URL and anon key.
 
@@ -29,7 +29,7 @@ Never commit service-role keys. The Flutter app only needs the URL and anon key.
 
 The Android emulator cannot reach your PC at `127.0.0.1`. Use one of these approaches:
 
-- Use `http://10.0.2.2:54321` in `dart_defines.local.json`, or
+- Use `http://10.0.2.2:54321` in `.env`, or
 - Run `adb reverse tcp:54321 tcp:54321` and keep `http://127.0.0.1:54321`.
 
 Re-run `adb reverse` after restarting the emulator.
@@ -112,9 +112,9 @@ The bell in the top bar shows how many unread social notifications you have.
 
 The Statistics tab focuses on progression health rather than raw weekly volume.
 
-- **Strength** is the best RIR-adjusted set in a session: Weight × (1 + (Reps + min(RIR, 5)) / 30). Higher is better across weight and rep changes.
-- **Volume / effort** sums all working sets, weighted by proximity to failure: Weight × Reps × max(0.5, 1 - RIR × 0.05). Easier sets contribute less.
-- **Status** compares the latest session with the previous session for the same exercise. A ±1.5% strength buffer avoids false alerts, while average RIR and average reps per set detect improvement or decline when strength is close.
+- **Strength** is the best RIR-adjusted set in a session: Weight Ã— (1 + (Reps + min(RIR, 5)) / 30). Higher is better across weight and rep changes.
+- **Volume / effort** sums all working sets, weighted by proximity to failure: Weight Ã— Reps Ã— max(0.5, 1 - RIR Ã— 0.05). Easier sets contribute less.
+- **Status** compares the latest session with the previous session for the same exercise. A Â±1.5% strength buffer avoids false alerts, while average RIR and average reps per set detect improvement or decline when strength is close.
 - Statuses are **Progressing**, **Holding**, **Falling**, and **New**.
 - RIR is required for every logged set. 0 means 0 reps in reserve.
 - Bodyweight exercises use Bodyweight + Added Weight. Assisted exercises use Bodyweight - Assistance. The bodyweight value is snapshotted onto each completed workout so later bodyweight changes do not rewrite historical statistics.

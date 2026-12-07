@@ -71,35 +71,35 @@ class UnconfiguredAuthRepository implements AuthRepository {
   @override
   Future<void> signUp({required String email, required String password}) {
     throw const AuthFailure(
-      'Online features are not configured. Add Supabase values to run with dart-define.',
+      'Online features are not configured. Add Supabase values to your .env file.',
     );
   }
 
   @override
   Future<void> signIn({required String email, required String password}) {
     throw const AuthFailure(
-      'Online features are not configured. Add Supabase values to run with dart-define.',
+      'Online features are not configured. Add Supabase values to your .env file.',
     );
   }
 
   @override
   Future<void> signOut() {
     throw const AuthFailure(
-      'Online features are not configured. Add Supabase values to run with dart-define.',
+      'Online features are not configured. Add Supabase values to your .env file.',
     );
   }
 
   @override
   Future<void> resetPassword(String email) {
     throw const AuthFailure(
-      'Online features are not configured. Add Supabase values to run with dart-define.',
+      'Online features are not configured. Add Supabase values to your .env file.',
     );
   }
 
   @override
   Future<void> deleteAccount() {
     throw const AuthFailure(
-      'Online features are not configured. Add Supabase values to run with dart-define.',
+      'Online features are not configured. Add Supabase values to your .env file.',
     );
   }
 }
