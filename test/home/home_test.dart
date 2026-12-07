@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
 import 'package:virtus_app/widgets/today_plan_card.dart';
-import 'support/pump_app.dart';
+import '../support/test_app.dart';
 
 void main() {
   testWidgets('home screen smoke test', (tester) async {

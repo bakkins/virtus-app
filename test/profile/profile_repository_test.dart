@@ -17,10 +17,7 @@ void main() {
   test('profile initials come from first and last name', () {
     final profile = UserProfile(displayName: 'John Doe');
     expect(profile.initials, 'JD');
-    expect(
-      UserProfile(displayName: 'Cher').initials,
-      'C',
-    );
+    expect(UserProfile(displayName: 'Cher').initials, 'C');
   });
 
   test('profile serializes and deserializes with all fields', () {

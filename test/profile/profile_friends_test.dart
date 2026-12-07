@@ -11,12 +11,12 @@ import 'package:virtus_app/models/visibility.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/models/workout_set.dart';
 import 'package:virtus_app/services/image_picker_service.dart';
-import 'fakes/fake_auth_repository.dart';
-import 'fakes/fake_friends_repository.dart';
-import 'fakes/fake_image_picker_service.dart';
-import 'fakes/fake_profile_content_repository.dart';
-import 'fakes/fake_profile_repository.dart';
-import 'support/pump_app.dart';
+import '../support/fakes/fake_auth_repository.dart';
+import '../support/fakes/fake_friends_repository.dart';
+import '../support/fakes/fake_image_picker_service.dart';
+import '../support/fakes/fake_profile_content_repository.dart';
+import '../support/fakes/fake_profile_repository.dart';
+import '../support/test_app.dart';
 
 void main() {
   testWidgets('profile button opens the profile screen', (tester) async {

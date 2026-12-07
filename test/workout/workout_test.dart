@@ -13,7 +13,7 @@ import 'package:virtus_app/repositories/settings_repository.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
 import 'package:virtus_app/screens/history_grouping.dart';
 import 'package:virtus_app/widgets/today_plan_card.dart';
-import 'support/pump_app.dart';
+import '../support/test_app.dart';
 
 void main() {
   testWidgets('routine can be built with planned sets and started', (

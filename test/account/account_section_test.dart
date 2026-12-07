@@ -9,8 +9,8 @@ import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/models/workout_set.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/repositories/drift_workout_repository.dart';
-import 'fakes/fake_auth_repository.dart';
-import 'support/pump_app.dart';
+import '../support/fakes/fake_auth_repository.dart';
+import '../support/test_app.dart';
 
 void main() {
   testWidgets('account shows sign in form when configured', (tester) async {

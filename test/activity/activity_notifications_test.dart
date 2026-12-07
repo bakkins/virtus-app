@@ -7,11 +7,11 @@ import 'package:virtus_app/models/exercise.dart';
 import 'package:virtus_app/models/friendship.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/models/workout_set.dart';
-import 'fakes/fake_activity_repository.dart';
-import 'fakes/fake_auth_repository.dart';
-import 'fakes/fake_notification_repository.dart';
-import 'fakes/fake_profile_content_repository.dart';
-import 'support/pump_app.dart';
+import '../support/fakes/fake_activity_repository.dart';
+import '../support/fakes/fake_auth_repository.dart';
+import '../support/fakes/fake_notification_repository.dart';
+import '../support/fakes/fake_profile_content_repository.dart';
+import '../support/test_app.dart';
 
 void main() {
   testWidgets('friends tab opens the friend activity feed', (tester) async {

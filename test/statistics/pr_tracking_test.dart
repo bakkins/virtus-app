@@ -4,7 +4,7 @@ import 'package:virtus_app/models/exercise.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/models/workout_set.dart';
 import 'package:virtus_app/repositories/drift_workout_repository.dart';
-import 'support/pump_app.dart';
+import '../support/test_app.dart';
 
 void main() {
   testWidgets('personal records can choose tracked exercises', (tester) async {

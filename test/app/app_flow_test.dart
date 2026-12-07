@@ -7,7 +7,7 @@ import 'package:virtus_app/repositories/drift_workout_repository.dart';
 import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
-import 'support/pump_app.dart';
+import '../support/test_app.dart';
 
 void main() {
   testWidgets('log a workout, finish it and open it in history', (
