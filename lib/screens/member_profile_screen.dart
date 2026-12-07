@@ -109,17 +109,8 @@ class _MemberProfileScreenState extends State<MemberProfileScreen> {
       data: RecordCardData(
         exerciseName: record.exerciseName,
         setCount: record.setCount,
-        bestE1rm: '${formatWeight(record.bestE1rm)} kg',
-        bestE1rmDetail:
-            '${formatWeight(record.bestE1rmWeight)} × ${record.bestE1rmReps}',
-        topSet: '${formatWeight(record.bestWeight)} kg',
-        topSetDetail: '${record.bestWeightReps} reps',
-        bestVolume: '${formatWholeVolume(record.bestVolume)} kg',
-        bestVolumeDetail:
-            '${formatWeight(record.bestVolumeWeight)} × '
-            '${record.bestVolumeReps}',
-        bestReps: '${record.bestReps}',
-        bestRepsDetail: '@ ${formatWeight(record.bestRepsWeight)} kg',
+        bestWeight: '${formatWeight(record.bestWeight)} kg',
+        bestReps: '${record.bestWeightReps} reps',
       ),
     );
   }

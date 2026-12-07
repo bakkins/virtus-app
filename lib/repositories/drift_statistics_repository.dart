@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 import 'package:virtus_app/data/database.dart' hide ExerciseTemplate;
 import 'package:virtus_app/data/local_account.dart';
 import 'package:virtus_app/data/local_owner.dart';
+import 'package:virtus_app/data/pr_tracking.dart';
 import 'package:virtus_app/domain/progression_engine.dart';
 import 'package:virtus_app/domain/progression_rules.dart';
 import 'package:virtus_app/models/exercise_template.dart'
@@ -19,6 +22,8 @@ class DriftStatisticsRepository implements StatisticsRepository {
   final LocalAccountScope? account;
 
   String get _owner => account?.ownerId ?? localOwnerId;
+
+  static const _trackedPrKey = 'tracked_pr_exercises';
 
   @override
   Future<List<SavedExercise>> savedExercises() async {
@@ -414,11 +419,13 @@ class DriftStatisticsRepository implements StatisticsRepository {
   @override
   Future<List<PersonalRecord>> personalRecords() async {
     final exercises = await savedExercises();
+    final tracked = await trackedPrExercises();
     final histories = await _allExerciseHistory();
     final manualPrs = await _allManualPrs();
     final records = <PersonalRecord>[];
 
     for (final exercise in exercises) {
+      if (!tracked.contains(normalizeExerciseName(exercise.name))) continue;
       final history = histories[exercise.id] ?? const <SetProgress>[];
       final logged = history.where((set) => set.reps > 0).toList();
       if (logged.isEmpty) continue;
@@ -457,12 +464,66 @@ class DriftStatisticsRepository implements StatisticsRepository {
     }
 
     records.sort((a, b) {
-      final byE1rm = b.bestEstimatedOneRm.estimatedOneRm.compareTo(
-        a.bestEstimatedOneRm.estimatedOneRm,
-      );
-      return byE1rm != 0 ? byE1rm : a.exerciseName.compareTo(b.exerciseName);
+      final byWeight = b.bestWeight.weight.compareTo(a.bestWeight.weight);
+      if (byWeight != 0) return byWeight;
+      final byReps = b.bestWeight.reps.compareTo(a.bestWeight.reps);
+      return byReps != 0 ? byReps : a.exerciseName.compareTo(b.exerciseName);
     });
     return records;
+  }
+
+  @override
+  Future<Set<String>> trackedPrExercises() async {
+    final stored = await _loadTrackedPrExercises();
+    if (stored != null) return stored;
+
+    // Seed the tracked list from the curated defaults. If none of the defaults
+    // are in this user's library, keep every saved exercise so an existing
+    // personal-record list does not disappear after this feature ships.
+    final saved = await savedExercises();
+    final savedNames = {
+      for (final exercise in saved) normalizeExerciseName(exercise.name),
+    };
+    final defaults = {
+      for (final name in defaultTrackedPrExercises) normalizeExerciseName(name),
+    };
+    final matched = defaults.intersection(savedNames);
+    return matched.isNotEmpty ? matched : savedNames;
+  }
+
+  @override
+  Future<void> saveTrackedPrExercises(Set<String> exercises) async {
+    final normalized = [
+      for (final name in exercises) normalizeExerciseName(name),
+    ]..sort();
+    await _db
+        .into(_db.appSettings)
+        .insertOnConflictUpdate(
+          AppSettingsCompanion.insert(
+            key: '$_trackedPrKey:$_owner',
+            value: jsonEncode(normalized),
+          ),
+        );
+  }
+
+  Future<Set<String>?> _loadTrackedPrExercises() async {
+    final row = await (_db.select(
+      _db.appSettings,
+    )..where((t) => t.key.equals('$_trackedPrKey:$_owner'))).getSingleOrNull();
+    final raw = row?.value;
+    if (raw == null) return null;
+
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return null;
+      return {
+        for (final value in decoded)
+          if (value is String && value.trim().isNotEmpty)
+            normalizeExerciseName(value),
+      };
+    } on FormatException {
+      return null;
+    }
   }
 
   @override

@@ -144,7 +144,7 @@ class _StatisticsViewState extends State<StatisticsView> {
               child: ListTile(
                 leading: const Icon(Icons.emoji_events_outlined),
                 title: const Text('Personal records'),
-                subtitle: const Text('Best lifts, e1RM and manual PRs'),
+                subtitle: const Text('Best sets and manual PRs'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(

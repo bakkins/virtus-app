@@ -5,14 +5,8 @@ class RecordCardData {
   const RecordCardData({
     required this.exerciseName,
     required this.setCount,
-    required this.bestE1rm,
-    required this.bestE1rmDetail,
-    required this.topSet,
-    required this.topSetDetail,
-    required this.bestVolume,
-    required this.bestVolumeDetail,
+    required this.bestWeight,
     required this.bestReps,
-    required this.bestRepsDetail,
     this.manualPr,
     this.recordKey,
     this.manualPrKey,
@@ -22,14 +16,8 @@ class RecordCardData {
 
   final String exerciseName;
   final int setCount;
-  final String bestE1rm;
-  final String bestE1rmDetail;
-  final String topSet;
-  final String topSetDetail;
-  final String bestVolume;
-  final String bestVolumeDetail;
+  final String bestWeight;
   final String bestReps;
-  final String bestRepsDetail;
   final String? manualPr;
   final Key? recordKey;
   final Key? manualPrKey;
@@ -95,18 +83,7 @@ class PersonalRecordCard extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              metric('Best e1RM', data.bestE1rm, data.bestE1rmDetail),
-              metric('Top set', data.topSet, data.topSetDetail),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              metric('Best volume', data.bestVolume, data.bestVolumeDetail),
-              metric('Most reps', data.bestReps, data.bestRepsDetail),
-            ],
+            children: [metric('Best set', data.bestWeight, data.bestReps)],
           ),
           if (data.manualPr != null) ...[
             const SizedBox(height: 8),

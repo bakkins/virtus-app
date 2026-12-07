@@ -35,14 +35,12 @@ class ActivityRecordCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Best e1RM ${formatWeight(record.bestE1rm)} kg '
-            '(${formatWeight(record.bestE1rmWeight)} × ${record.bestE1rmReps})',
-            style: TextStyle(color: scheme.onSurfaceVariant),
-          ),
-          Text(
-            'Top set ${formatWeight(record.bestWeight)} kg × '
-            '${record.bestWeightReps}',
-            style: TextStyle(color: scheme.onSurfaceVariant),
+            '${formatWeight(record.bestWeight)} kg × ${record.bestWeightReps}',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: scheme.onSurface,
+            ),
           ),
         ],
       ),

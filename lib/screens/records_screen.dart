@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
+import 'package:virtus_app/screens/tracked_prs_screen.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
 import 'package:virtus_app/utils/formatters.dart';
 import 'package:virtus_app/widgets/personal_record_card.dart';
@@ -81,18 +82,8 @@ class _RecordsScreenState extends State<RecordsScreen> {
     return RecordCardData(
       exerciseName: record.exerciseName,
       setCount: record.setCount,
-      bestE1rm: '${formatWeight(record.bestEstimatedOneRm.estimatedOneRm)} kg',
-      bestE1rmDetail:
-          '${formatWeight(record.bestEstimatedOneRm.weight)} × '
-          '${record.bestEstimatedOneRm.reps}',
-      topSet: '${formatWeight(record.bestWeight.weight)} kg',
-      topSetDetail: '${record.bestWeight.reps} reps',
-      bestVolume: '${formatWholeVolume(record.bestVolume.volume)} kg',
-      bestVolumeDetail:
-          '${formatWeight(record.bestVolume.weight)} × '
-          '${record.bestVolume.reps}',
-      bestReps: '${record.bestReps.reps}',
-      bestRepsDetail: '@ ${formatWeight(record.bestReps.weight)} kg',
+      bestWeight: '${formatWeight(record.bestWeight.weight)} kg',
+      bestReps: '${record.bestWeight.reps} reps',
       manualPr: manual == null
           ? null
           : 'Manual ${manual.repCount}RM: ${formatWeight(manual.weight)} kg',
@@ -103,12 +94,33 @@ class _RecordsScreenState extends State<RecordsScreen> {
     );
   }
 
+  Future<void> _manageTrackedExercises() async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => TrackedPrsScreen(repository: widget.repository),
+      ),
+    );
+    if (changed != true || !mounted) return;
+    _refresh();
+    widget.onChanged?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Personal records')),
+      appBar: AppBar(
+        title: const Text('Personal records'),
+        actions: [
+          IconButton(
+            key: const Key('manage-tracked-prs'),
+            icon: const Icon(Icons.tune),
+            tooltip: 'Tracked exercises',
+            onPressed: _manageTrackedExercises,
+          ),
+        ],
+      ),
       body: FutureBuilder<List<PersonalRecord>>(
         future: _records,
         builder: (context, snapshot) {
@@ -121,12 +133,25 @@ class _RecordsScreenState extends State<RecordsScreen> {
 
           final records = snapshot.data ?? const <PersonalRecord>[];
           if (records.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Finish a workout to start building personal records.',
-                  textAlign: TextAlign.center,
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'No tracked exercises have logged sets yet. Use the '
+                      'tune icon to choose which exercises to track.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      key: const Key('manage-tracked-prs-empty'),
+                      icon: const Icon(Icons.tune),
+                      label: const Text('Choose exercises'),
+                      onPressed: _manageTrackedExercises,
+                    ),
+                  ],
                 ),
               ),
             );

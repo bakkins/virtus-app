@@ -469,8 +469,10 @@ void main() {
     expect(content.lastUserId, 'user-2');
     expect(find.text('Personal records'), findsOneWidget);
     expect(find.text('Bench Press'), findsOneWidget);
-    expect(find.text('Best e1RM'), findsOneWidget);
-    expect(find.text('112.5 kg'), findsOneWidget);
+    expect(find.text('Best set'), findsOneWidget);
+    expect(find.text('100 kg'), findsOneWidget);
+    expect(find.text('3 reps'), findsOneWidget);
+    expect(find.text('Best e1RM'), findsNothing);
     expect(find.byKey(const Key('member-profile-list')), findsOneWidget);
 
     await tester.drag(

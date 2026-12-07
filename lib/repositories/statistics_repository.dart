@@ -20,6 +20,10 @@ abstract class StatisticsRepository {
   Future<LastSession?> lastSessionForExercise(String templateId);
   Future<StatisticsOverview> statisticsOverview();
   Future<List<PersonalRecord>> personalRecords();
+
+  /// Normalized exercise names whose personal records are tracked.
+  Future<Set<String>> trackedPrExercises();
+  Future<void> saveTrackedPrExercises(Set<String> exercises);
   Future<List<ManualPr>> manualPrs(String templateId);
   Future<ManualPr> addManualPr({
     required String templateId,

@@ -393,7 +393,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
           visibility: ContentVisibility.fromValue(row.visibility),
           showDetails: row.showDetails,
           bodyweight: row.bodyweight,
-          exercises: exercisesByWorkout[row.id] ?? const [],
+          exercises: exercisesByWorkout[row.id] ?? <Exercise>[],
         ),
     ];
   }

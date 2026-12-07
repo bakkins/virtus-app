@@ -64,6 +64,23 @@ void main() {
     expect(loaded.exercises.single.sets.length, 2);
   });
 
+  test('loaded empty draft accepts new exercises', () async {
+    await repository.saveCurrent(
+      Workout(name: 'Empty', date: DateTime(2026, 11, 20), exercises: const []),
+    );
+
+    final loaded = await repository.loadCurrent();
+    expect(loaded, isNotNull);
+
+    loaded!.exercises.add(
+      Exercise(
+        name: 'Bench Press',
+        sets: [WorkoutSet(weight: 0, reps: 0, rir: 0)],
+      ),
+    );
+    expect(loaded.exercises, hasLength(1));
+  });
+
   test('saveCurrent updates a draft in place and removes stale rows', () async {
     final firstSet = WorkoutSet(weight: 60, reps: 8, rir: 2);
     final staleSet = WorkoutSet(weight: 50, reps: 10, rir: 3);
@@ -449,6 +466,49 @@ void main() {
     expect(record.bestReps.reps, 8);
     expect(record.setCount, 3);
   });
+
+  test('personal records only include tracked exercises', () async {
+    await repository.saveWorkout(
+      Workout(
+        name: 'Full body',
+        date: DateTime(2026, 11, 20),
+        exercises: [
+          Exercise(
+            name: 'Barbell Bench Press',
+            sets: [WorkoutSet(weight: 100, reps: 5, rir: 2)],
+          ),
+          Exercise(
+            name: 'Barbell Curl',
+            sets: [WorkoutSet(weight: 30, reps: 10, rir: 1)],
+          ),
+        ],
+      ),
+    );
+
+    // The curated defaults include the bench press but not the curl.
+    expect(
+      (await stats.personalRecords()).map((record) => record.exerciseName),
+      ['Barbell Bench Press'],
+    );
+
+    await stats.saveTrackedPrExercises({'barbell curl'});
+    expect(
+      (await stats.personalRecords()).map((record) => record.exerciseName),
+      ['Barbell Curl'],
+    );
+
+    await stats.saveTrackedPrExercises(const <String>{});
+    expect(await stats.personalRecords(), isEmpty);
+  });
+
+  test(
+    'tracked exercises fall back to saved exercises without defaults',
+    () async {
+      await stats.ensureTemplate(name: 'My Lift', muscleGroup: 'Custom');
+
+      expect(await stats.trackedPrExercises(), {'my lift'});
+    },
+  );
 
   test('bodyweight sets use bodyweight for volume and PRs', () async {
     await stats.ensureTemplate(
