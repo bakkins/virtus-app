@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthUser;
 import 'package:virtus_app/app/app_services.dart';
+import 'package:virtus_app/app/dev_fresh_start.dart';
 import 'package:virtus_app/config/app_config.dart';
 import 'package:virtus_app/data/database.dart' as db;
 import 'package:virtus_app/data/local_account.dart';
@@ -32,8 +33,16 @@ import 'package:virtus_app/screens/profile_screen.dart';
 import 'package:virtus_app/services/image_picker_service.dart';
 import 'package:virtus_app/theme/app_theme.dart';
 
+const _freshStart = bool.fromEnvironment('FRESH_START');
+const _freshStartSignOut = bool.fromEnvironment('FRESH_START_SIGNOUT');
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  if (_freshStart && !kReleaseMode) {
+    await resetLocalDataForDevelopment(signOut: _freshStartSignOut);
+    debugPrint('FRESH_START: local app data wiped.');
+  }
 
   final config = AppConfig.fromEnvironment();
   if (config.hasSupabaseConfig) {

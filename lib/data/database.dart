@@ -153,6 +153,9 @@ class ExercisePrs extends Table {
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _open());
 
+  /// On-disk database name. The development reset helper deletes this file.
+  static const databaseName = 'virtus_db';
+
   @override
   int get schemaVersion => 10;
 
@@ -312,7 +315,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   static QueryExecutor _open() => driftDatabase(
-    name: 'virtus_db',
+    name: databaseName,
     native: DriftNativeOptions(
       setup: (db) {
         db.execute('PRAGMA foreign_keys = ON');
