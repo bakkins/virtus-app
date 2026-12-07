@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:virtus_app/models/user_profile.dart';
 import 'package:virtus_app/widgets/user_avatar.dart';
 
-enum HomeSection { home, statistics, settings }
+enum HomeSection { home, statistics, friends, settings }
 
 class AppAppBar extends StatelessWidget implements PreferredSizeWidget {
   const AppAppBar({
@@ -79,6 +79,7 @@ class AppAppBar extends StatelessWidget implements PreferredSizeWidget {
   static String _titleFor(HomeSection section) => switch (section) {
     HomeSection.home => 'Workout',
     HomeSection.statistics => 'Statistics',
+    HomeSection.friends => 'Friends',
     HomeSection.settings => 'Settings',
   };
 

@@ -6,6 +6,7 @@ import 'package:virtus_app/models/routine.dart';
 import 'package:virtus_app/models/user_profile.dart';
 import 'package:virtus_app/models/workout.dart';
 import 'package:virtus_app/screens/history_screen.dart';
+import 'package:virtus_app/screens/friends_hub_screen.dart';
 import 'package:virtus_app/screens/notifications_screen.dart';
 import 'package:virtus_app/screens/onboarding_screen.dart';
 import 'package:virtus_app/screens/profile_screen.dart';
@@ -533,6 +534,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 label: 'Statistics',
               ),
               NavigationDestination(
+                key: Key('section-friends'),
+                icon: Icon(Icons.people_outline),
+                selectedIcon: Icon(Icons.people),
+                label: 'Friends',
+              ),
+              NavigationDestination(
                 key: Key('section-settings'),
                 icon: Icon(Icons.settings_outlined),
                 selectedIcon: Icon(Icons.settings),
@@ -648,6 +655,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 goalsRevision: _goalsRevision,
                 onDataChanged: _syncInBackground,
               ),
+              FriendsHubScreen(services: widget.services),
               SettingsScreen(
                 services: widget.services,
                 onSignedUp: widget.onSignedUp,

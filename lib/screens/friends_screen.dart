@@ -15,11 +15,15 @@ class FriendsScreen extends StatefulWidget {
     required this.repository,
     this.profileContentRepository = const NoopProfileContentRepository(),
     this.routineRepository,
+    this.embedded = false,
   });
 
   final FriendsRepository repository;
   final ProfileContentRepository profileContentRepository;
   final RoutineRepository? routineRepository;
+
+  /// Renders only the list so it can live inside another page.
+  final bool embedded;
 
   @override
   State<FriendsScreen> createState() => _FriendsScreenState();
@@ -122,109 +126,109 @@ class _FriendsScreenState extends State<FriendsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final body = _buildBody(context);
+    if (widget.embedded) return body;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Friends')),
+      body: body,
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
     final tokens = context.appTokens;
     final incoming = _requests.where((r) => r.incoming).toList();
     final outgoing = _requests.where((r) => !r.incoming).toList();
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Friends')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView(
-                key: const Key('friends-list'),
-                padding: tokens.screenPadding,
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: [
-                  if (!widget.repository.isAvailable)
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 16),
-                      child: Text('Sign in to add friends.'),
-                    ),
-                  AppCard(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            key: const Key('friend-search-field'),
-                            controller: _searchController,
-                            textInputAction: TextInputAction.search,
-                            autocorrect: false,
-                            onSubmitted: (_) => _search(),
-                            decoration: const InputDecoration(
-                              labelText: 'Search by username or name',
-                              prefixText: '@',
-                              border: OutlineInputBorder(),
-                            ),
+    return _loading
+        ? const Center(child: CircularProgressIndicator())
+        : RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(
+              key: const Key('friends-list'),
+              padding: tokens.screenPadding,
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                if (!widget.repository.isAvailable)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 16),
+                    child: Text('Sign in to add friends.'),
+                  ),
+                AppCard(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          key: const Key('friend-search-field'),
+                          controller: _searchController,
+                          textInputAction: TextInputAction.search,
+                          autocorrect: false,
+                          onSubmitted: (_) => _search(),
+                          decoration: const InputDecoration(
+                            labelText: 'Search by username or name',
+                            prefixText: '@',
+                            border: OutlineInputBorder(),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        IconButton.filled(
-                          key: const Key('friend-search-button'),
-                          icon: const Icon(Icons.search),
-                          tooltip: 'Search',
-                          onPressed: _busy ? null : _search,
-                        ),
-                      ],
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton.filled(
+                        key: const Key('friend-search-button'),
+                        icon: const Icon(Icons.search),
+                        tooltip: 'Search',
+                        onPressed: _busy ? null : _search,
+                      ),
+                    ],
+                  ),
+                ),
+                if (_message != null) ...[
+                  SizedBox(height: tokens.spacing.sm),
+                  Text(
+                    _message!,
+                    key: const Key('friends-status'),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
                     ),
                   ),
-                  if (_message != null) ...[
-                    SizedBox(height: tokens.spacing.sm),
-                    Text(
-                      _message!,
-                      key: const Key('friends-status'),
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ],
-                  if (_searched) ...[
-                    SizedBox(height: tokens.spacing.md),
-                    const SectionTitle(
-                      'Search results',
-                      style: SectionTitleStyle.compact,
-                    ),
-                    SizedBox(height: tokens.spacing.sm),
-                    if (_searchResults.isEmpty)
-                      const Text('No matching people found')
-                    else
-                      for (final user in _searchResults) _candidateTile(user),
-                  ],
-                  if (incoming.isNotEmpty) ...[
-                    SizedBox(height: tokens.spacing.md),
-                    const SectionTitle(
-                      'Requests',
-                      style: SectionTitleStyle.compact,
-                    ),
-                    SizedBox(height: tokens.spacing.sm),
-                    for (final user in incoming)
-                      _requestTile(user, incoming: true),
-                  ],
-                  if (outgoing.isNotEmpty) ...[
-                    SizedBox(height: tokens.spacing.md),
-                    const SectionTitle(
-                      'Sent',
-                      style: SectionTitleStyle.compact,
-                    ),
-                    SizedBox(height: tokens.spacing.sm),
-                    for (final user in outgoing)
-                      _requestTile(user, incoming: false),
-                  ],
+                ],
+                if (_searched) ...[
                   SizedBox(height: tokens.spacing.md),
                   const SectionTitle(
-                    'Friends',
+                    'Search results',
                     style: SectionTitleStyle.compact,
                   ),
                   SizedBox(height: tokens.spacing.sm),
-                  if (_friends.isEmpty)
-                    const Text('No friends yet')
+                  if (_searchResults.isEmpty)
+                    const Text('No matching people found')
                   else
-                    for (final friend in _friends) _friendTile(friend),
+                    for (final user in _searchResults) _candidateTile(user),
                 ],
-              ),
+                if (incoming.isNotEmpty) ...[
+                  SizedBox(height: tokens.spacing.md),
+                  const SectionTitle(
+                    'Requests',
+                    style: SectionTitleStyle.compact,
+                  ),
+                  SizedBox(height: tokens.spacing.sm),
+                  for (final user in incoming)
+                    _requestTile(user, incoming: true),
+                ],
+                if (outgoing.isNotEmpty) ...[
+                  SizedBox(height: tokens.spacing.md),
+                  const SectionTitle('Sent', style: SectionTitleStyle.compact),
+                  SizedBox(height: tokens.spacing.sm),
+                  for (final user in outgoing)
+                    _requestTile(user, incoming: false),
+                ],
+                SizedBox(height: tokens.spacing.md),
+                const SectionTitle('Friends', style: SectionTitleStyle.compact),
+                SizedBox(height: tokens.spacing.sm),
+                if (_friends.isEmpty)
+                  const Text('No friends yet')
+                else
+                  for (final friend in _friends) _friendTile(friend),
+              ],
             ),
-    );
+          );
   }
 
   Widget _candidateTile(FriendUser user) {

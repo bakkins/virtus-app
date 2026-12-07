@@ -7,8 +7,6 @@ import 'package:virtus_app/app/app_services.dart';
 import 'package:virtus_app/models/weekly_goals.dart';
 import 'package:virtus_app/repositories/auth_repository.dart';
 import 'package:virtus_app/services/data_export_service.dart';
-import 'package:virtus_app/screens/activity_feed_screen.dart';
-import 'package:virtus_app/screens/friends_screen.dart';
 import 'package:virtus_app/screens/privacy_screen.dart';
 import 'package:virtus_app/theme/theme_extensions.dart';
 import 'package:virtus_app/widgets/account_section.dart';
@@ -16,7 +14,6 @@ import 'package:virtus_app/widgets/common/section_title.dart';
 import 'package:virtus_app/widgets/settings/settings_app_section.dart';
 import 'package:virtus_app/widgets/settings/settings_appearance_section.dart';
 import 'package:virtus_app/widgets/settings/settings_data_section.dart';
-import 'package:virtus_app/widgets/settings/settings_social_section.dart';
 import 'package:virtus_app/widgets/sync_section.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -236,30 +233,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ).push(MaterialPageRoute(builder: (_) => const PrivacyScreen()));
   }
 
-  Future<void> _openFriends() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => FriendsScreen(
-          repository: widget.services.friendsRepository,
-          profileContentRepository: widget.services.profileContentRepository,
-          routineRepository: widget.services.routineRepository,
-        ),
-      ),
-    );
-  }
-
-  Future<void> _openActivity() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ActivityFeedScreen(
-          repository: widget.services.activityRepository,
-          profileContentRepository: widget.services.profileContentRepository,
-          routineRepository: widget.services.routineRepository,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
@@ -324,11 +297,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         SyncSection(
           authRepository: widget.services.authRepository,
           syncRepository: widget.services.syncRepository,
-        ),
-        SizedBox(height: tokens.spacing.lg),
-        SettingsSocialSection(
-          onActivity: _openActivity,
-          onFriends: _openFriends,
         ),
         SizedBox(height: tokens.spacing.lg),
         SettingsDataSection(

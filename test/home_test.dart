@@ -71,6 +71,12 @@ void main() {
       findsOneWidget,
     );
 
+    await tester.tap(find.byKey(const Key('section-friends')));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(AppBar, 'Friends'), findsOneWidget);
+    expect(find.byKey(const Key('friends-tab-feed')), findsOneWidget);
+
     await tester.tap(find.byKey(const Key('section-settings')));
     await tester.pumpAndSettle();
 

@@ -211,24 +211,17 @@ void main() {
     );
   });
 
-  testWidgets('settings opens the friends screen', (tester) async {
+  testWidgets('friends tab opens the friends list', (tester) async {
     final auth = FakeAuthRepository(
       user: const AuthUser(id: 'user-1', email: 'friends@example.com'),
     );
     addTearDown(auth.dispose);
     await pumpApp(tester, authRepository: auth);
-    await openAccountSection(tester);
 
-    final friendsButton = find.byKey(
-      const Key('settings-friends-button'),
-      skipOffstage: false,
-    );
-    await tester.ensureVisible(friendsButton);
-    await tester.pumpAndSettle();
-    await tester.tap(friendsButton);
+    await openSection(tester, 'friends');
+    await tester.tap(find.byKey(const Key('friends-tab-list')));
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(AppBar, 'Friends'), findsOneWidget);
     expect(find.byKey(const Key('friend-search-field')), findsOneWidget);
   });
 }

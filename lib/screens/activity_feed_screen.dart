@@ -18,11 +18,15 @@ class ActivityFeedScreen extends StatefulWidget {
     required this.repository,
     this.profileContentRepository = const NoopProfileContentRepository(),
     this.routineRepository,
+    this.embedded = false,
   });
 
   final ActivityRepository repository;
   final ProfileContentRepository profileContentRepository;
   final RoutineRepository? routineRepository;
+
+  /// Renders only the feed so it can live inside another page.
+  final bool embedded;
 
   @override
   State<ActivityFeedScreen> createState() => _ActivityFeedScreenState();
@@ -179,73 +183,79 @@ class _ActivityFeedScreenState extends State<ActivityFeedScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final body = _buildBody(context);
+    if (widget.embedded) return body;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Activity')),
+      body: body,
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
     final tokens = context.appTokens;
     final feed = _feed;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Activity')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView(
-                key: const Key('activity-list'),
-                padding: tokens.screenPadding,
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: [
-                  if (!widget.repository.isAvailable)
-                    const Text('Sign in to see friend activity.')
+    return _loading
+        ? const Center(child: CircularProgressIndicator())
+        : RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(
+              key: const Key('activity-list'),
+              padding: tokens.screenPadding,
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                if (!widget.repository.isAvailable)
+                  const Text('Sign in to see friend activity.')
+                else ...[
+                  if (_message != null)
+                    Text(
+                      _message!,
+                      key: const Key('activity-status'),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    )
+                  else if (feed == null || feed.isEmpty)
+                    const Text(
+                      'No friend activity yet. Add friends to see their '
+                      'shared workouts and personal records.',
+                    )
                   else ...[
-                    if (_message != null)
-                      Text(
-                        _message!,
-                        key: const Key('activity-status'),
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
+                    const SectionTitle(
+                      'Friend workouts',
+                      style: SectionTitleStyle.compact,
+                    ),
+                    SizedBox(height: tokens.spacing.sm),
+                    if (feed.workouts.isEmpty)
+                      const Text('No shared workouts yet')
+                    else
+                      for (final workout in feed.workouts)
+                        ActivityWorkoutCard(
+                          workout: workout,
+                          opening: _openingWorkoutId == workout.id,
+                          onTapActor: () => _openActor(workout.actor),
+                          onTapWorkout: () => _openWorkout(workout),
+                          onToggleLike: () => _toggleLike(workout),
+                          onTapComments: () => _openComments(workout),
                         ),
-                      )
-                    else if (feed == null || feed.isEmpty)
-                      const Text(
-                        'No friend activity yet. Add friends to see their '
-                        'shared workouts and personal records.',
-                      )
-                    else ...[
-                      const SectionTitle(
-                        'Friend workouts',
-                        style: SectionTitleStyle.compact,
-                      ),
-                      SizedBox(height: tokens.spacing.sm),
-                      if (feed.workouts.isEmpty)
-                        const Text('No shared workouts yet')
-                      else
-                        for (final workout in feed.workouts)
-                          ActivityWorkoutCard(
-                            workout: workout,
-                            opening: _openingWorkoutId == workout.id,
-                            onTapActor: () => _openActor(workout.actor),
-                            onTapWorkout: () => _openWorkout(workout),
-                            onToggleLike: () => _toggleLike(workout),
-                            onTapComments: () => _openComments(workout),
-                          ),
-                      SizedBox(height: tokens.spacing.lg),
-                      const SectionTitle(
-                        'Friend personal records',
-                        style: SectionTitleStyle.compact,
-                      ),
-                      SizedBox(height: tokens.spacing.sm),
-                      if (feed.records.isEmpty)
-                        const Text('No shared personal records yet')
-                      else
-                        for (final record in feed.records)
-                          ActivityRecordCard(
-                            record: record,
-                            onTapActor: () => _openActor(record.actor),
-                          ),
-                    ],
+                    SizedBox(height: tokens.spacing.lg),
+                    const SectionTitle(
+                      'Friend personal records',
+                      style: SectionTitleStyle.compact,
+                    ),
+                    SizedBox(height: tokens.spacing.sm),
+                    if (feed.records.isEmpty)
+                      const Text('No shared personal records yet')
+                    else
+                      for (final record in feed.records)
+                        ActivityRecordCard(
+                          record: record,
+                          onTapActor: () => _openActor(record.actor),
+                        ),
                   ],
                 ],
-              ),
+              ],
             ),
-    );
+          );
   }
 }

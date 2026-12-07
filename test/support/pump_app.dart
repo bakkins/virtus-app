@@ -97,15 +97,7 @@ Future<void> openAccountSection(WidgetTester tester) async {
 }
 
 Future<void> openActivitySection(WidgetTester tester) async {
-  await openAccountSection(tester);
-  final button = find.byKey(
-    const Key('settings-activity-button'),
-    skipOffstage: false,
-  );
-  await tester.ensureVisible(button);
-  await tester.pumpAndSettle();
-  await tester.tap(button);
-  await tester.pumpAndSettle();
+  await openSection(tester, 'friends');
 }
 
 Brightness appBrightness(WidgetTester tester) =>

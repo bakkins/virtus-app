@@ -14,7 +14,7 @@ import 'fakes/fake_profile_content_repository.dart';
 import 'support/pump_app.dart';
 
 void main() {
-  testWidgets('settings opens the friend activity feed', (tester) async {
+  testWidgets('friends tab opens the friend activity feed', (tester) async {
     final auth = FakeAuthRepository(
       user: const AuthUser(id: 'user-1', email: 'feed@example.com'),
     );
@@ -58,7 +58,8 @@ void main() {
     await pumpApp(tester, authRepository: auth, activityRepository: activity);
     await openActivitySection(tester);
 
-    expect(find.widgetWithText(AppBar, 'Activity'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Friends'), findsOneWidget);
+    expect(find.byKey(const Key('friends-tab-feed')), findsOneWidget);
     expect(find.text('Push day'), findsOneWidget);
     expect(find.text('Bench Press PR'), findsOneWidget);
     expect(find.textContaining('3 exercises · 9 sets'), findsOneWidget);
