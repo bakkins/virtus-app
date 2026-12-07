@@ -92,6 +92,7 @@ void main() {
     expect(find.byKey(const Key('save-as-routine-button')), findsNothing);
     expect(find.text('From routine: Push day'), findsOneWidget);
 
+    await revealWorkout(tester);
     final addSet = find.text('Add set');
     await tester.ensureVisible(addSet);
     await tester.pumpAndSettle();
@@ -164,6 +165,7 @@ void main() {
     await tester.tap(pullUp);
     await tester.pumpAndSettle();
 
+    await revealWorkout(tester);
     final weight = find.byKey(const Key('weight-0-0'));
     await tester.ensureVisible(weight);
     await tester.pumpAndSettle();
@@ -281,6 +283,7 @@ void main() {
     await tester.tap(bench);
     await tester.pumpAndSettle();
 
+    await revealWorkout(tester);
     expect(find.byKey(const Key('last-hint-0-0')), findsOneWidget);
     expect(find.textContaining('Last: 60 kg × 8 @ RIR 2'), findsOneWidget);
 
@@ -344,6 +347,7 @@ void main() {
     await tester.tap(find.byKey(const Key('repeat-last-workout-button')));
     await tester.pumpAndSettle();
 
+    await revealWorkout(tester);
     expect(find.text('Repeated last workout'), findsOneWidget);
     expect(
       find.descendant(

@@ -10,11 +10,15 @@ class WorkoutView extends StatefulWidget {
     required this.controller,
     required this.statisticsRepository,
     required this.onTemplatesChanged,
+    this.header,
   });
 
   final WorkoutController controller;
   final StatisticsRepository statisticsRepository;
   final VoidCallback onTemplatesChanged;
+
+  /// Optional content shown above the exercise list and scrolled with it.
+  final Widget? header;
 
   @override
   State<WorkoutView> createState() => _WorkoutViewState();
@@ -31,9 +35,21 @@ class _WorkoutViewState extends State<WorkoutView> {
         return Stack(
           children: [
             exercises.isEmpty
-                ? const Center(child: Text('Tap + to add your first exercise'))
-                : ReorderableListView.builder(
+                ? ListView(
+                    key: const Key('workout-scroll'),
                     padding: const EdgeInsets.only(bottom: 88),
+                    children: [
+                      if (widget.header != null) widget.header!,
+                      const SizedBox(height: 48),
+                      const Center(
+                        child: Text('Tap + to add your first exercise'),
+                      ),
+                    ],
+                  )
+                : ReorderableListView.builder(
+                    key: const Key('workout-scroll'),
+                    padding: const EdgeInsets.only(bottom: 88),
+                    header: widget.header,
                     buildDefaultDragHandles: false,
                     itemCount: exercises.length,
                     onReorderItem: widget.controller.reorderExercises,

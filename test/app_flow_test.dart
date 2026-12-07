@@ -7,9 +7,12 @@ import 'package:virtus_app/repositories/drift_workout_repository.dart';
 import 'package:virtus_app/repositories/routine_repository.dart';
 import 'package:virtus_app/repositories/settings_repository.dart';
 import 'package:virtus_app/repositories/statistics_repository.dart';
+import 'support/pump_app.dart';
 
 void main() {
-  testWidgets('log a workout, finish it and open it in history', (tester) async {
+  testWidgets('log a workout, finish it and open it in history', (
+    tester,
+  ) async {
     final database = db.AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
 
@@ -31,6 +34,7 @@ void main() {
     await tester.tap(bench);
     await tester.pumpAndSettle();
 
+    await revealWorkout(tester);
     await tester.enterText(find.byKey(const Key('weight-0-0')), '100');
     await tester.enterText(find.byKey(const Key('reps-0-0')), '5');
     await tester.enterText(find.byKey(const Key('rir-0-0')), '2');

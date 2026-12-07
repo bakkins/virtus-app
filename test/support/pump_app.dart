@@ -79,6 +79,14 @@ Future<void> openSection(WidgetTester tester, String section) async {
   await tester.pumpAndSettle();
 }
 
+/// Scrolls the home page past the header so workout fields are built.
+Future<void> revealWorkout(WidgetTester tester) async {
+  final scroll = find.byKey(const Key('workout-scroll'));
+  if (scroll.evaluate().isEmpty) return;
+  await tester.drag(scroll, const Offset(0, -600));
+  await tester.pumpAndSettle();
+}
+
 Future<void> openAccountSection(WidgetTester tester) async {
   await openSection(tester, 'settings');
   await tester.drag(

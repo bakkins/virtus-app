@@ -543,83 +543,103 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           body: IndexedStack(
             index: _section.index,
             children: [
-              Column(
-                children: [
-                  if (widget.services.authRepository.isConfigured &&
-                      widget.services.authRepository.currentUser != null &&
-                      _profile.username == null &&
-                      _profile.displayName.trim().isNotEmpty)
-                    ProfileSetupBanner(onTap: _openProfile),
-                  TodayPlanCard(
-                    exercises: _controller.exercises,
-                    date: _controller.workout.date,
-                    name: _controller.workout.name,
-                    onRename: _renameWorkout,
-                  ),
-                  Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: tokens.spacing.lg,
-                      vertical: tokens.spacing.xs,
+              WorkoutView(
+                controller: _controller,
+                statisticsRepository: widget.services.statisticsRepository,
+                onTemplatesChanged: _templatesChanged,
+                header: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (widget.services.authRepository.isConfigured &&
+                        widget.services.authRepository.currentUser != null &&
+                        _profile.username == null &&
+                        _profile.displayName.trim().isNotEmpty)
+                      ProfileSetupBanner(onTap: _openProfile),
+                    TodayPlanCard(
+                      exercises: _controller.exercises,
+                      date: _controller.workout.date,
+                      name: _controller.workout.name,
+                      onRename: _renameWorkout,
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          spacing: tokens.spacing.sm,
-                          runSpacing: tokens.spacing.xs,
-                          children: [
-                            OutlinedButton.icon(
-                              key: const Key('start-routine-button'),
-                              icon: const Icon(Icons.play_arrow),
-                              label: const Text('Start routine'),
-                              onPressed: _startRoutine,
-                            ),
-                            OutlinedButton.icon(
-                              key: const Key('repeat-last-workout-button'),
-                              icon: const Icon(Icons.replay),
-                              label: const Text('Repeat last'),
-                              onPressed: _repeatLastWorkout,
-                            ),
-                            if (_controller.startedFromRoutine)
-                              Text(
+                    Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: tokens.spacing.lg,
+                        vertical: tokens.spacing.xs,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          FilledButton.icon(
+                            key: const Key('start-routine-button'),
+                            icon: const Icon(Icons.play_arrow),
+                            label: const Text('Start routine'),
+                            onPressed: _startRoutine,
+                          ),
+                          SizedBox(height: tokens.spacing.xs),
+                          OutlinedButton.icon(
+                            key: const Key('repeat-last-workout-button'),
+                            icon: const Icon(Icons.replay),
+                            label: const Text('Repeat last'),
+                            onPressed: _repeatLastWorkout,
+                          ),
+                          SizedBox(height: tokens.spacing.xs),
+                          if (_controller.startedFromRoutine)
+                            Container(
+                              key: const Key('routine-source-label'),
+                              constraints: const BoxConstraints(minHeight: 40),
+                              alignment: Alignment.center,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
                                 'From routine: ${_controller.sourceRoutineName}',
-                                key: const Key('routine-source-label'),
                                 style: Theme.of(context).textTheme.bodySmall,
                                 overflow: TextOverflow.ellipsis,
-                              )
-                            else
-                              OutlinedButton.icon(
-                                key: const Key('save-as-routine-button'),
-                                icon: const Icon(Icons.bookmark_add),
-                                label: const Text('Save as routine'),
-                                onPressed: _saveAsRoutine,
+                                maxLines: 1,
                               ),
-                            if (_controller.hasContent)
-                              OutlinedButton.icon(
-                                key: const Key('discard-workout-button'),
-                                icon: const Icon(Icons.delete_sweep_outlined),
-                                label: const Text('Discard'),
-                                onPressed: _discardWorkout,
+                            )
+                          else
+                            OutlinedButton.icon(
+                              key: const Key('save-as-routine-button'),
+                              icon: const Icon(Icons.bookmark_add),
+                              label: const Text('Save as routine'),
+                              onPressed: _saveAsRoutine,
+                            ),
+                          if (_controller.hasContent) ...[
+                            SizedBox(height: tokens.spacing.xs),
+                            OutlinedButton.icon(
+                              key: const Key('discard-workout-button'),
+                              icon: const Icon(Icons.delete_sweep_outlined),
+                              label: const Text('Discard'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Theme.of(
+                                  context,
+                                ).colorScheme.error,
+                                side: BorderSide(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.error.withValues(alpha: 0.5),
+                                ),
                               ),
+                              onPressed: _discardWorkout,
+                            ),
                           ],
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  GoalsDashboard(
-                    repository: widget.services.statisticsRepository,
-                    settingsRepository: widget.services.settingsRepository,
-                    revision: _goalsRevision,
-                  ),
-                  Expanded(
-                    child: WorkoutView(
-                      controller: _controller,
-                      statisticsRepository:
-                          widget.services.statisticsRepository,
-                      onTemplatesChanged: _templatesChanged,
+                    GoalsDashboard(
+                      repository: widget.services.statisticsRepository,
+                      settingsRepository: widget.services.settingsRepository,
+                      revision: _goalsRevision,
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               StatisticsView(
                 repository: widget.services.statisticsRepository,
